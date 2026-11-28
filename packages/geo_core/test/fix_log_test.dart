@@ -1,10 +1,10 @@
-import 'dart:io';
-
 import 'package:geo_core/geo_core.dart';
 import 'package:test/test.dart';
 
+import 'data_file.dart';
+
 List<LogRow> readLog(String name) {
-  return parseFixLogCsv(File('../../data/logs/$name').readAsStringSync());
+  return parseFixLogCsv(dataFile('logs/$name').readAsStringSync());
 }
 
 /// Memutar ulang log lewat pipeline lengkap: gating -> jarak ke rute -> L3.

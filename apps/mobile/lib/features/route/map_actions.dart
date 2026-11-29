@@ -3,7 +3,7 @@ import 'package:geo_core/geo_core.dart';
 
 import '../../core/database/sqlite_app_database.dart';
 import '../../core/theme/app_theme.dart';
-import '../map/map_screen.dart';
+import '../navigation/navigation_screen.dart';
 import '../waypoint/mark_waypoint_button.dart';
 import '../waypoint/waypoint_list_screen.dart';
 import '../waypoint/waypoint_store.dart';
@@ -48,10 +48,12 @@ class _MapActionsState extends State<MapActions> {
   }
 
   void _openRoute(BuildContext context, List<GeoPoint> points) {
-    // Buka ulang layar peta dengan rute dari GPX.
+    // Buka ulang layar navigasi dengan rute dari GPX. Rekaman yang sedang
+    // berjalan ditawarkan untuk dilanjutkan oleh sheet rekaman.
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
-        builder: (_) => OfflineMapScreen(routePoints: points),
+        builder: (_) =>
+            NavigationScreen(routeName: 'Rute GPX', routePoints: points),
       ),
     );
   }

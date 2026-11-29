@@ -1,5 +1,6 @@
 import 'dart:async';
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 // Diberi awalan geo karena Flutter juga punya kelas bernama Route.
 import 'package:geo_core/geo_core.dart' as geo;

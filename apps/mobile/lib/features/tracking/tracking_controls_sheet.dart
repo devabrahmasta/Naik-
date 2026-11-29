@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:hikenav_mobile/core/theme/app_theme.dart';
 

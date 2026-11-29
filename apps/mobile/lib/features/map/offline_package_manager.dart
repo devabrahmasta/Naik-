@@ -59,7 +59,7 @@ class OfflinePackageManager {
   Future<bool> isReady(OfflinePackageManifest manifest) async {
     try {
       final root = await _packagesRoot;
-      return isPackageReady(root.parent, manifest);
+      return await isPackageReady(root.parent, manifest);
     } on MissingPluginException {
       return false;
     } on PlatformException {

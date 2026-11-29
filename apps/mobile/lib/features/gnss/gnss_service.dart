@@ -70,16 +70,12 @@ class GnssService {
       const GnssReadiness(state: GnssReadinessState.checking);
 
   GnssService({
-    GnssSourceMode mode = GnssSourceMode.hardware,
-    Future<GnssNativeState?> Function()? nativeStateReader,
-    Stream<GnssFix>? customFixStream,
-    Stream<GnssStatusSnapshot>? customStatusStream,
-    Stream<CompassReading>? customCompassReadingStream,
-  }) : _mode = mode,
-       _nativeStateReader = nativeStateReader,
-       _customFixStream = customFixStream,
-       _customStatusStream = customStatusStream,
-       _customCompassReadingStream = customCompassReadingStream;
+    this._mode = GnssSourceMode.hardware,
+    this._nativeStateReader,
+    this._customFixStream,
+    this._customStatusStream,
+    this._customCompassReadingStream,
+  });
 
   GnssSourceMode get mode => _mode;
 

@@ -1,8 +1,9 @@
-import 'dart:io';
 import 'dart:math';
 
 import 'package:geo_core/geo_core.dart';
 import 'package:test/test.dart';
+
+import 'data_file.dart';
 
 const _ns11 = 'xmlns="http://www.topografix.com/GPX/1/1"';
 
@@ -98,7 +99,7 @@ void main() {
 
   test('never throws on mangled input', () {
     final valid =
-        File('../../data/routes/contoh-sintetis.gpx').readAsStringSync();
+        dataFile('routes/contoh-sintetis.gpx').readAsStringSync();
     final rnd = Random(42);
     for (var i = 0; i < 300; i++) {
       final a = rnd.nextInt(valid.length), b = rnd.nextInt(valid.length);
@@ -111,7 +112,7 @@ void main() {
 
   test('team sample file in data/routes parses', () {
     final route =
-        ok(File('../../data/routes/contoh-sintetis.gpx').readAsStringSync());
+        ok(dataFile('routes/contoh-sintetis.gpx').readAsStringSync());
     expect(route.name, contains('SINTETIS'));
     expect(route.segments.single, hasLength(6));
   });

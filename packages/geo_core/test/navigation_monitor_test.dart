@@ -73,6 +73,33 @@ void main() {
     expect(wp!.lat, -7.445);
   });
 
+  test('K1: alarm paling lambat 20 dtk setelah melewati ambang', () {
+    final rows = parseFixLogCsv(
+      dataFile('logs/contoh-sintetis-keluar-jalur.csv').readAsStringSync(),
+    );
+    final route = Route('Ke utara', [
+      [
+        GeoPoint(rows[0].fix.latitude, rows[0].fix.longitude),
+        GeoPoint(rows[29].fix.latitude, rows[29].fix.longitude),
+      ],
+    ]);
+    final monitor = NavigationMonitor(route);
+
+    DateTime? firstOverThreshold; // fix pertama yang jaraknya > T (30 m)
+    DateTime? alarmTime;
+    for (final row in rows) {
+      final state = monitor.onFix(row.fix);
+      final d = state.distance;
+      if (firstOverThreshold == null && d != null && d.meters > 30) {
+        firstOverThreshold = row.fix.timestamp;
+      }
+      if (alarmTime == null && state.shouldAlarm) alarmTime = row.fix.timestamp;
+    }
+
+    final latency = alarmTime!.difference(firstOverThreshold!);
+    expect(latency, lessThanOrEqualTo(const Duration(seconds: 20)));
+  });
+
   test('log bisa diekspor ke CSV dan dibaca lagi', () {
     final monitor = NavigationMonitor(straightRoute);
     monitor.onFix(fixAt(-7.445, 110.43, 8, 0));

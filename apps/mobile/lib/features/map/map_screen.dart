@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../gnss/gnss_service.dart';
+import '../route/off_route_overlay.dart';
 import 'offline_map_tile_provider.dart';
 
 class OfflineMapScreen extends StatefulWidget {
@@ -373,6 +374,8 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
               ),
             ),
           ),
+          if (widget.routePoints.length >= 2)
+            OffRouteOverlay(fixes: _service.fixStream, routePoints: widget.routePoints),
         ],
       ),
     );

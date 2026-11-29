@@ -63,12 +63,21 @@ class TrackingControlsSheet extends StatelessWidget {
   final Widget? compassSlot;
   final Future<void> Function(TrackingSessionSnapshot completed)? onCompleted;
 
+  /// Bila diisi (layar Navigasi): saat merekam tombolnya [Jeda][markAction],
+  /// dan "Akhiri" baru muncul setelah dijeda agar tidak tertekan tak sengaja.
+  final Widget? markAction;
+
+  /// Isi tambahan di bagian bawah sheet (terlihat saat sheet ditarik ke atas).
+  final Widget? extraSlot;
+
   const TrackingControlsSheet({
     super.key,
     required this.controller,
     this.routeName,
     this.compassSlot,
     this.onCompleted,
+    this.markAction,
+    this.extraSlot,
   });
 
   static String formatDuration(Duration duration) {
@@ -147,11 +156,22 @@ class TrackingControlsSheet extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
               ],
-              _HeaderRow(status: status, routeName: routeName),
-              const SizedBox(height: 12),
-              _MetricRow(metrics: metrics),
+              // Sheet kecil (layar Navigasi): nama jalur sudah ada di pil atas,
+              // jadi baris status hanya muncul saat dijeda.
+              if (markAction == null || status == TrackingStatus.paused) ...[
+                _HeaderRow(
+                  status: status,
+                  routeName: markAction != null ? null : routeName,
+                  showTitle: markAction == null,
+                ),
+                const SizedBox(height: 12),
+              ],
+              markAction != null
+                  ? _CompactMetrics(metrics: metrics)
+                  : _MetricRow(metrics: metrics),
               const SizedBox(height: 12),
               _ActionButtons(
+                markAction: markAction,
                 status: status,
                 onStart: () => controller.startRecording(routeName: routeName),
                 onPause: controller.pauseRecording,
@@ -159,8 +179,12 @@ class TrackingControlsSheet extends StatelessWidget {
                 onStop: () => _confirmAndStop(context),
               ),
               if (compassSlot != null) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 compassSlot!,
+              ],
+              if (extraSlot != null) ...[
+                const SizedBox(height: 12),
+                extraSlot!,
               ],
             ],
           ),
@@ -233,8 +257,13 @@ class _RecoveryBanner extends StatelessWidget {
 class _HeaderRow extends StatelessWidget {
   final TrackingStatus status;
   final String? routeName;
+  final bool showTitle;
 
-  const _HeaderRow({required this.status, this.routeName});
+  const _HeaderRow({
+    required this.status,
+    this.routeName,
+    this.showTitle = true,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -259,14 +288,16 @@ class _HeaderRow extends StatelessWidget {
 
     return Row(
       children: [
-        Expanded(
-          child: Text(
-            routeName ?? 'Rekam jalur pendakian',
-            style: AppTypography.headline,
-            overflow: TextOverflow.ellipsis,
+        if (showTitle) ...[
+          Expanded(
+            child: Text(
+              routeName ?? 'Rekam jalur pendakian',
+              style: AppTypography.headline,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-        ),
-        const SizedBox(width: 8),
+          const SizedBox(width: 8),
+        ],
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
@@ -360,7 +391,42 @@ class _MetricCard extends StatelessWidget {
   }
 }
 
+/// Tiga angka sejajar tanpa kartu (waktu, jarak, naik) untuk sheet kecil.
+class _CompactMetrics extends StatelessWidget {
+  final TrackingMetrics metrics;
+
+  const _CompactMetrics({required this.metrics});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget stat(String value, String label) => Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                style: AppTypography.tabular(AppTypography.title),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(label, style: AppTypography.caption),
+            ],
+          ),
+        );
+    return Row(
+      children: [
+        stat(TrackingControlsSheet.formatDuration(metrics.movingDuration),
+            'Waktu bergerak'),
+        stat(TrackingControlsSheet.formatDistance(metrics.distanceMeters),
+            'Jarak'),
+        stat('+${metrics.totalAscentMeters.round()} m', 'Naik'),
+      ],
+    );
+  }
+}
+
 class _ActionButtons extends StatelessWidget {
+  final Widget? markAction;
   final TrackingStatus status;
   final VoidCallback onStart;
   final VoidCallback onPause;
@@ -368,6 +434,7 @@ class _ActionButtons extends StatelessWidget {
   final VoidCallback onStop;
 
   const _ActionButtons({
+    this.markAction,
     required this.status,
     required this.onStart,
     required this.onPause,
@@ -393,6 +460,29 @@ class _ActionButtons extends StatelessWidget {
     }
 
     final isPaused = status == TrackingStatus.paused;
+    if (markAction != null && !isPaused) {
+      return Row(
+        children: [
+          Expanded(
+            child: SizedBox(
+              height: 52,
+              child: FilledButton.icon(
+                onPressed: onPause,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.tonal,
+                  foregroundColor: AppColors.primaryText,
+                  shape: const StadiumBorder(),
+                ),
+                icon: const Icon(Icons.pause_rounded),
+                label: const Text('Jeda'),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: markAction!),
+        ],
+      );
+    }
     return Row(
       children: [
         Expanded(

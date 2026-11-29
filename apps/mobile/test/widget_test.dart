@@ -219,6 +219,7 @@ void main() {
           gnssService: service,
           storage: InMemoryTrackingStorage(),
           manageService: false,
+          recordLog: false,
           findMap: (_) async => null,
         ),
       ),
@@ -226,10 +227,17 @@ void main() {
     await tester.pump();
     await tester.pump();
 
+    // Sheet kecil: 3 angka + [Jeda][Tandai titik]; Akhiri belum tampil.
     expect(find.text('Jeda'), findsOneWidget);
-    expect(find.text('Kompas'), findsOneWidget);
     expect(find.text('Tandai titik'), findsOneWidget);
+    expect(find.text('Akhiri'), findsNothing);
+    expect(find.text('Waktu bergerak'), findsOneWidget);
+    expect(find.text('Kompas'), findsOneWidget); // di bagian sheet yang ditarik
+    expect(find.text('Impor rute GPX'), findsOneWidget);
 
+    await tester.tap(find.text('Jeda'));
+    await tester.pump();
+    await tester.pump();
     await tester.ensureVisible(find.text('Akhiri'));
     await tester.tap(find.text('Akhiri'));
     await tester.pumpAndSettle();

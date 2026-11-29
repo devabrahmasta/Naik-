@@ -112,6 +112,9 @@ class PillButton extends StatelessWidget {
       style: FilledButton.styleFrom(
         backgroundColor: bg,
         foregroundColor: fg,
+        // Nonaktif tetap terbaca: abu-abu muda dengan teks gelap.
+        disabledBackgroundColor: AppColors.divider,
+        disabledForegroundColor: AppColors.ink2,
         minimumSize: const Size(48, 52),
         shape: const StadiumBorder(),
       ),
@@ -123,7 +126,9 @@ class PillButton extends StatelessWidget {
             child: Text(
               label,
               overflow: TextOverflow.ellipsis,
-              style: AppTypography.label.copyWith(color: fg),
+              style: AppTypography.label.copyWith(
+                color: onPressed == null ? AppColors.ink2 : fg,
+              ),
             ),
           ),
         ],

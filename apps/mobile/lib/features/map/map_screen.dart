@@ -17,11 +17,16 @@ class OfflineMapScreen extends StatefulWidget {
   final String? mbtilesPath;
   final List<GeoPoint> routePoints;
 
+  /// true di layar Navigasi: bilah atas, koordinat, tombol tambahan, dan
+  /// banner diurus layar Navigasi, jadi peta hanya menampilkan peta.
+  final bool navigationMode;
+
   const OfflineMapScreen({
     super.key,
     this.gnssService,
     this.mbtilesPath,
     this.routePoints = const [],
+    this.navigationMode = false,
   });
 
   @override
@@ -250,7 +255,7 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
                 ),
             ],
           ),
-          if (_mapPackage == null)
+          if (_mapPackage == null && !widget.navigationMode)
             Positioned(
               left: 16,
               top: MediaQuery.paddingOf(context).top + 72,
@@ -272,6 +277,7 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
                 ),
               ),
             ),
+          if (!widget.navigationMode)
           Positioned(
             left: 16,
             right: 16,
@@ -319,14 +325,14 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
           ),
           Positioned(
             right: 16,
-            bottom: accepted == null ? 72 : 112,
+            bottom: widget.navigationMode ? 40 : (accepted == null ? 72 : 112),
             child: _IconButton(
               tooltip: 'Pusatkan posisi',
               icon: Icons.my_location_rounded,
               onPressed: _recenter,
             ),
           ),
-          if (accepted != null)
+          if (accepted != null && !widget.navigationMode)
             Positioned(
               left: 16,
               right: 76,
@@ -361,7 +367,8 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
             ),
           Positioned(
             left: 16,
-            bottom: 8,
+            // Di layar Navigasi, 24 px bawah peta tertutup tepi sheet.
+            bottom: widget.navigationMode ? 32 : 8,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
@@ -377,8 +384,9 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
               ),
             ),
           ),
-          MapActions(gating: _gating, fixes: _service.fixStream),
-          if (widget.routePoints.length >= 2)
+          if (!widget.navigationMode)
+            MapActions(gating: _gating, fixes: _service.fixStream),
+          if (widget.routePoints.length >= 2 && !widget.navigationMode)
             OffRouteOverlay(fixes: _service.fixStream, routePoints: widget.routePoints),
         ],
       ),

@@ -191,6 +191,11 @@ class _AutoCheck extends StatelessWidget {
       title: Text(title, style: AppTypography.label),
       subtitle: AnimatedSwitcher(
         duration: const Duration(milliseconds: 200),
+        // Rata kiri (bawaannya rata tengah).
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.centerLeft,
+          children: [...previous, ?current],
+        ),
         child: Text(
           loading ? loadingText : doneText,
           key: ValueKey(loading),

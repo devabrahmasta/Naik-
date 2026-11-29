@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hikenav_mobile/features/gnss/gnss_status_screen.dart';
 import 'package:hikenav_mobile/features/map/package_download_screen.dart';
+import 'package:hikenav_mobile/features/onboarding/location_permission_screen.dart';
 import 'package:hikenav_mobile/main.dart';
 
 void main() {
@@ -35,6 +36,7 @@ void main() {
     expect(find.text('HikeNav Offline GNSS'), findsOneWidget);
     expect(find.text('Cek Status GNSS'), findsOneWidget);
     expect(find.text('Unduh Paket Offline'), findsOneWidget);
+    expect(find.text('Penggunaan Pertama'), findsOneWidget);
 
     await tester.tap(find.text('Cek Status GNSS'));
     await tester.pumpAndSettle();
@@ -51,5 +53,12 @@ void main() {
 
     expect(find.byType(OfflineMapScreen), findsOneWidget);
     expect(find.text('Peta area belum tersedia'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Penggunaan Pertama'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LocationPermissionScreen), findsOneWidget);
   });
 }

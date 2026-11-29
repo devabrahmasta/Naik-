@@ -4,6 +4,7 @@ import 'package:hikenav_mobile/core/theme/app_theme.dart';
 import 'package:hikenav_mobile/features/gnss/gnss_status_screen.dart';
 import 'package:hikenav_mobile/features/map/offline_package.dart';
 import 'package:hikenav_mobile/features/map/package_download_screen.dart';
+import 'package:hikenav_mobile/features/onboarding/location_permission_screen.dart';
 
 void main() {
   runApp(const HikeNavApp());
@@ -138,6 +139,13 @@ class HikeNavHomePage extends StatelessWidget {
                           },
                           icon: const Icon(Icons.download_rounded),
                           label: const Text('Unduh Paket Offline'),
+                          // bagian US-09 (Izin Lokasi) sementara dinonaktifkan karena belum ada implementasi layar onboarding.
+                          //           const LocationPermissionScreen(),
+                          //     ),
+                          //   );
+                          // },
+                          // icon: const Icon(Icons.location_on_rounded),
+                          // label: const Text('Penggunaan Pertama'),
                         ),
                       ],
                     ),

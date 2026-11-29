@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:geo_core/geo_core.dart';
 import 'package:hikenav_mobile/core/theme/app_theme.dart';
 import 'package:hikenav_mobile/features/gnss/gnss_status_screen.dart';
-import 'package:hikenav_mobile/features/map/map_screen.dart';
+import 'package:hikenav_mobile/features/map/offline_package.dart';
+import 'package:hikenav_mobile/features/map/package_download_screen.dart';
 
 void main() {
   runApp(const HikeNavApp());
@@ -29,6 +30,33 @@ class HikeNavHomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     // Verifikasi integrasi geo_core di aplikasi mobile
     const samplePlane = LocalPoint(0, 0);
+    final demoPackage = OfflinePackageManifest(
+      packageId: 'contoh-area-v1',
+      routeId: 'contoh-rute',
+      areaName: 'Contoh Area Gunung',
+      version: 1,
+      estimatedBytes: 5 * 1024 * 1024,
+      files: const [
+        OfflinePackageFile(
+          name: 'map.mbtiles',
+          type: 'mbtiles',
+          sizeBytes: 4 * 1024 * 1024,
+          url: 'https://example.invalid/paket/map.mbtiles',
+        ),
+        OfflinePackageFile(
+          name: 'elevation.hgt',
+          type: 'srtm',
+          sizeBytes: 1024 * 1024,
+          url: 'https://example.invalid/paket/elevation.hgt',
+        ),
+        OfflinePackageFile(
+          name: 'route.gpx',
+          type: 'gpx',
+          sizeBytes: 10 * 1024,
+          url: 'https://example.invalid/paket/route.gpx',
+        ),
+      ],
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -103,12 +131,13 @@ class HikeNavHomePage extends StatelessWidget {
                           onPressed: () {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
-                                builder: (_) => const OfflineMapScreen(),
+                                builder: (_) =>
+                                    PackageDownloadScreen(manifest: demoPackage),
                               ),
                             );
                           },
-                          icon: const Icon(Icons.map_rounded),
-                          label: const Text('Buka Peta Offline'),
+                          icon: const Icon(Icons.download_rounded),
+                          label: const Text('Unduh Paket Offline'),
                         ),
                       ],
                     ),

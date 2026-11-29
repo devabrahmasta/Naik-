@@ -1,12 +1,14 @@
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hikenav_mobile/features/gnss/gnss_status_screen.dart';
+import 'package:hikenav_mobile/features/map/map_screen.dart';
 import 'package:hikenav_mobile/features/map/package_download_screen.dart';
 import 'package:hikenav_mobile/features/onboarding/location_permission_screen.dart';
 import 'package:hikenav_mobile/main.dart';
 
 void main() {
-  testWidgets('HikeNav smoke test and temporary GNSS navigation check',
+  testWidgets('navigasi beranda untuk seluruh fitur utama',
       (WidgetTester tester) async {
     const channel = MethodChannel('com.hikenav/gnss_control');
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -35,6 +37,7 @@ void main() {
     expect(find.text('HikeNav'), findsOneWidget);
     expect(find.text('HikeNav Offline GNSS'), findsOneWidget);
     expect(find.text('Cek Status GNSS'), findsOneWidget);
+    expect(find.text('Buka Peta Offline'), findsOneWidget);
     expect(find.text('Unduh Paket Offline'), findsOneWidget);
     expect(find.text('Penggunaan Pertama'), findsOneWidget);
 
@@ -53,7 +56,17 @@ void main() {
 
     expect(find.byType(OfflineMapScreen), findsOneWidget);
     expect(find.text('Peta area belum tersedia'), findsOneWidget);
-    await tester.pageBack();
+
+    await tester.tap(find.byTooltip('Kembali'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Unduh Paket Offline'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PackageDownloadScreen), findsOneWidget);
+    expect(find.text('Contoh Area Gunung'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Penggunaan Pertama'));

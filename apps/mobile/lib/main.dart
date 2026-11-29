@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:geo_core/geo_core.dart';
 import 'package:hikenav_mobile/core/theme/app_theme.dart';
 import 'package:hikenav_mobile/features/gnss/gnss_status_screen.dart';
+import 'package:hikenav_mobile/features/map/map_screen.dart';
 import 'package:hikenav_mobile/features/map/offline_package.dart';
 import 'package:hikenav_mobile/features/map/package_download_screen.dart';
 import 'package:hikenav_mobile/features/onboarding/location_permission_screen.dart';
@@ -106,9 +107,6 @@ class HikeNavHomePage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 28),
-                // TODO(Ariz/Tim): Pintu masuk sementara ke layar US-01 (Status GNSS).
-                // Bagian ini boleh diubah, dipindah ke bottom nav / Persiapan mulai,
-                // atau diganti saat layar Beranda & Peta offline sudah siap.
                 SizedBox(
                   width: double.infinity,
                   child: ConstrainedBox(
@@ -132,6 +130,18 @@ class HikeNavHomePage extends StatelessWidget {
                           onPressed: () {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
+                                builder: (_) => const OfflineMapScreen(),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.map_rounded),
+                          label: const Text('Buka Peta Offline'),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
                                 builder: (_) =>
                                     PackageDownloadScreen(manifest: demoPackage),
                               ),
@@ -139,13 +149,19 @@ class HikeNavHomePage extends StatelessWidget {
                           },
                           icon: const Icon(Icons.download_rounded),
                           label: const Text('Unduh Paket Offline'),
-                          // bagian US-09 (Izin Lokasi) sementara dinonaktifkan karena belum ada implementasi layar onboarding.
-                          //           const LocationPermissionScreen(),
-                          //     ),
-                          //   );
-                          // },
-                          // icon: const Icon(Icons.location_on_rounded),
-                          // label: const Text('Penggunaan Pertama'),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    const LocationPermissionScreen(),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.location_on_rounded),
+                          label: const Text('Penggunaan Pertama'),
                         ),
                       ],
                     ),

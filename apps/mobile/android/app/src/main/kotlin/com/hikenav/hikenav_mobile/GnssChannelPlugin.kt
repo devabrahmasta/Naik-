@@ -46,6 +46,7 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
         private const val MIN_INTERVAL_MS = 2000L // L0 PRD: interval sampel 2 dtk
         private const val MIN_DISTANCE_M = 0f     // Semua fix dikirim; gating dilakukan di Dart/geo_core
         private const val REQUEST_CODE_LOCATION = 4001
+        private const val REQUEST_CODE_NOTIFICATION = 4002
         private const val COMPASS_FILTER_ALPHA = 0.18f
         private const val COMPASS_MIN_EMIT_INTERVAL_MS = 50L
     }
@@ -58,6 +59,7 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
 
     private var activity: Activity? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
+    private var pendingNotificationPermissionResult: MethodChannel.Result? = null
 
     private var fixEventSink: EventChannel.EventSink? = null
     private var statusEventSink: EventChannel.EventSink? = null
@@ -65,6 +67,7 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
     private var compassReadingEventSink: EventChannel.EventSink? = null
 
     private var isLocationUpdatesActive = false
+    private var isGnssStatusActive = false
     private var isMonitoringActive = false
     private var isTrackingActive = false
 
@@ -76,6 +79,22 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
     private var hasGravitySample = false
     private var hasGeomagneticSample = false
 
+    init {
+        isTrackingActive = TrackingService.isServiceRunning
+        TrackingService.fixListener = { location ->
+            val sink = fixEventSink
+            if (sink != null) {
+                val fixMap = locationToMap(location)
+                mainHandler.post {
+                    fixEventSink?.success(fixMap)
+                }
+                true
+            } else {
+                false
+            }
+        }
+    }
+
     fun attachActivity(activity: Activity?) {
         this.activity = activity
     }
@@ -84,15 +103,24 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
         requestCode: Int,
         grantResults: IntArray
     ): Boolean {
-        if (requestCode != REQUEST_CODE_LOCATION) return false
         val granted = grantResults.isNotEmpty() &&
             grantResults[0] == PackageManager.PERMISSION_GRANTED
-        pendingPermissionResult?.success(granted)
-        pendingPermissionResult = null
-        if (granted && (isMonitoringActive || isTrackingActive)) {
-            ensureLocationUpdatesStarted()
+        return when (requestCode) {
+            REQUEST_CODE_LOCATION -> {
+                pendingPermissionResult?.success(granted)
+                pendingPermissionResult = null
+                if (granted && (isMonitoringActive || isTrackingActive)) {
+                    ensureLocationUpdatesStarted()
+                }
+                true
+            }
+            REQUEST_CODE_NOTIFICATION -> {
+                pendingNotificationPermissionResult?.success(granted)
+                pendingNotificationPermissionResult = null
+                true
+            }
+            else -> false
         }
-        return true
     }
 
     // -------------------------------------------------------------------------
@@ -189,14 +217,34 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "getGnssState" -> {
+                isTrackingActive = TrackingService.isServiceRunning
                 result.success(
                     mapOf(
                         "hasPermission" to hasLocationPermission(),
+                        "hasNotificationPermission" to hasNotificationPermission(),
                         "isGpsEnabled" to isGpsEnabled(),
                         "isTracking" to isTrackingActive,
                         "isMonitoring" to isMonitoringActive,
                         "hasMagnetometer" to hasCompassSensors()
                     )
+                )
+            }
+            "requestNotificationPermission" -> {
+                if (hasNotificationPermission()) {
+                    result.success(true)
+                    return
+                }
+                val currentActivity = activity
+                if (currentActivity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                    result.success(Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
+                    return
+                }
+                pendingNotificationPermissionResult?.success(false)
+                pendingNotificationPermissionResult = result
+                ActivityCompat.requestPermissions(
+                    currentActivity,
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                    REQUEST_CODE_NOTIFICATION
                 )
             }
             "requestLocationPermission" -> {
@@ -251,25 +299,43 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
             }
             "startTrackingService" -> {
                 isTrackingActive = true
+                // TrackingService memegang listener GPS_PROVIDER agar tetap hidup bila Activity mati.
+                stopLocationUpdatesOnly()
                 ensureLocationUpdatesStarted()
                 startCompassUpdates()
                 val intent = Intent(context, TrackingService::class.java).apply {
                     action = TrackingService.ACTION_START
                 }
-                context.startForegroundService(intent)
+                ContextCompat.startForegroundService(context, intent)
                 result.success(true)
             }
             "stopTrackingService" -> {
                 isTrackingActive = false
-                if (!isMonitoringActive) {
-                    stopLocationUpdates()
-                    stopCompassUpdates()
-                }
                 val intent = Intent(context, TrackingService::class.java).apply {
                     action = TrackingService.ACTION_STOP
                 }
                 context.startService(intent)
+                if (!isMonitoringActive) {
+                    stopLocationUpdates()
+                    stopCompassUpdates()
+                } else {
+                    ensureLocationUpdatesStarted()
+                }
                 result.success(true)
+            }
+            "updateTrackingNotification" -> {
+                val text = call.argument<String>("text")
+                if (TrackingService.isServiceRunning && text != null) {
+                    val intent = Intent(context, TrackingService::class.java).apply {
+                        action = TrackingService.ACTION_UPDATE_NOTIFICATION
+                        putExtra(TrackingService.EXTRA_NOTIFICATION_TEXT, text)
+                    }
+                    context.startService(intent)
+                }
+                result.success(true)
+            }
+            "drainPendingTrackingFixes" -> {
+                result.success(TrackingService.drainPendingFixes(context))
             }
             else -> result.notImplemented()
         }
@@ -323,45 +389,55 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
     // Location & GnssStatus updates
     // -------------------------------------------------------------------------
     private fun ensureLocationUpdatesStarted() {
-        if (isLocationUpdatesActive) return
         if (!hasLocationPermission() || !isGpsEnabled()) return
 
-        @Suppress("MissingPermission")
-        locationManager.requestLocationUpdates(
-            LocationManager.GPS_PROVIDER,
-            MIN_INTERVAL_MS,
-            MIN_DISTANCE_M,
-            locationListener,
-            Looper.getMainLooper()
-        )
+        if (!isTrackingActive && !isLocationUpdatesActive) {
+            @Suppress("MissingPermission")
+            locationManager.requestLocationUpdates(
+                LocationManager.GPS_PROVIDER,
+                MIN_INTERVAL_MS,
+                MIN_DISTANCE_M,
+                locationListener,
+                Looper.getMainLooper()
+            )
+            isLocationUpdatesActive = true
+        }
 
-        val callback = object : GnssStatus.Callback() {
-            override fun onSatelliteStatusChanged(status: GnssStatus) {
-                val snapshotMap = gnssStatusToMap(status)
-                mainHandler.post {
-                    statusEventSink?.success(snapshotMap)
+        if (!isGnssStatusActive) {
+            val callback = object : GnssStatus.Callback() {
+                override fun onSatelliteStatusChanged(status: GnssStatus) {
+                    val snapshotMap = gnssStatusToMap(status)
+                    mainHandler.post {
+                        statusEventSink?.success(snapshotMap)
+                    }
                 }
             }
-        }
-        gnssStatusCallback = callback
+            gnssStatusCallback = callback
 
-        @Suppress("MissingPermission")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            locationManager.registerGnssStatusCallback(context.mainExecutor, callback)
-        } else {
-            @Suppress("DEPRECATION")
-            locationManager.registerGnssStatusCallback(callback, mainHandler)
+            @Suppress("MissingPermission")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                locationManager.registerGnssStatusCallback(context.mainExecutor, callback)
+            } else {
+                @Suppress("DEPRECATION")
+                locationManager.registerGnssStatusCallback(callback, mainHandler)
+            }
+            isGnssStatusActive = true
         }
+    }
 
-        isLocationUpdatesActive = true
+    private fun stopLocationUpdatesOnly() {
+        if (!isLocationUpdatesActive) return
+        locationManager.removeUpdates(locationListener)
+        isLocationUpdatesActive = false
     }
 
     private fun stopLocationUpdates() {
-        if (!isLocationUpdatesActive) return
-        locationManager.removeUpdates(locationListener)
-        gnssStatusCallback?.let { locationManager.unregisterGnssStatusCallback(it) }
-        gnssStatusCallback = null
-        isLocationUpdatesActive = false
+        stopLocationUpdatesOnly()
+        if (isGnssStatusActive) {
+            gnssStatusCallback?.let { locationManager.unregisterGnssStatusCallback(it) }
+            gnssStatusCallback = null
+            isGnssStatusActive = false
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -421,33 +497,23 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
     }
 
     private fun locationToMap(loc: Location): Map<String, Any> {
-        val isMockLocation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            loc.isMock
-        } else {
-            @Suppress("DEPRECATION")
-            loc.isFromMockProvider
-        }
-
-        val usedFromExtras = loc.extras?.getInt("satellites", 0) ?: 0
-        val satellitesUsed = if (latestSatellitesUsed > 0) latestSatellitesUsed else usedFromExtras
-
-        return mapOf(
-            "latitude" to loc.latitude,
-            "longitude" to loc.longitude,
-            "altitude" to loc.altitude,
-            "accuracy" to loc.accuracy.toDouble(),
-            "speed" to loc.speed.toDouble(),
-            "bearing" to loc.bearing.toDouble(),
-            "satellitesUsed" to satellitesUsed,
-            "satellitesVisible" to latestSatellitesVisible,
-            "timestamp" to loc.time,
-            "isMock" to isMockLocation
+        return TrackingService.locationToMap(
+            loc,
+            latestSatellitesUsed = latestSatellitesUsed,
+            latestSatellitesVisible = latestSatellitesVisible
         )
     }
 
     private fun hasLocationPermission(): Boolean {
         return ContextCompat.checkSelfPermission(
             context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun hasNotificationPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+        return ContextCompat.checkSelfPermission(
+            context, Manifest.permission.POST_NOTIFICATIONS
         ) == PackageManager.PERMISSION_GRANTED
     }
 

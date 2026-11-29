@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hikenav_mobile/core/platform/gnss_channel.dart';
 import 'package:hikenav_mobile/features/gnss/gnss_service.dart';
 import 'package:geo_core/geo_core.dart';
 
@@ -65,6 +66,34 @@ void main() {
       expect(snapshots.first.visibleCount, equals(12));
       expect(snapshots.first.usedCount, equals(9));
       expect(snapshots.first.averageCn0Used, isNotNull);
+    });
+
+    test('defaultCompassStream() & CompassReading.fromMap membaca metadata akurasi kompas',
+        () async {
+      final readings =
+          await ReplayGnssSource.defaultCompassStream(ticks: 3).toList();
+      expect(readings.length, equals(3));
+      expect(readings.first.hasMagnetometer, isTrue);
+      expect(readings.first.accuracy, CompassAccuracy.high);
+
+      final lowSample = CompassReading.fromMap({
+        'azimuthDegrees': 123.5,
+        'accuracy': 1,
+        'hasMagnetometer': true,
+        'timestamp': 1732334400000,
+      });
+      expect(lowSample.needsCalibration, isTrue);
+      expect(lowSample.accuracy, CompassAccuracy.low);
+
+      final missingSensor = CompassReading.fromMap({
+        'azimuthDegrees': null,
+        'accuracy': -1,
+        'hasMagnetometer': false,
+        'timestamp': 1732334400000,
+      });
+      expect(missingSensor.hasMagnetometer, isFalse);
+      expect(missingSensor.needsCalibration, isFalse);
+      expect(missingSensor.accuracy, CompassAccuracy.unavailable);
     });
   });
 }

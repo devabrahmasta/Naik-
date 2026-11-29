@@ -49,6 +49,12 @@ class MainActivity : FlutterActivity() {
             GnssChannelPlugin.COMPASS_CHANNEL_NAME
         ).setStreamHandler(gnssPlugin.CompassStreamHandler())
 
+        // 5. EventChannel: aliran kompas + status akurasi & ketersediaan magnetometer
+        EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            GnssChannelPlugin.COMPASS_READING_CHANNEL_NAME
+        ).setStreamHandler(gnssPlugin.CompassReadingStreamHandler())
+
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "com.hikenav/package_control"

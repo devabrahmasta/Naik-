@@ -1,18 +1,77 @@
 import 'package:flutter/services.dart';
 import 'package:geo_core/geo_core.dart';
 
+/// Tingkat akurasi sensor magnetometer Android (US-11).
+enum CompassAccuracy {
+  high,
+  medium,
+  low,
+  unreliable,
+  unavailable,
+}
+
+/// Data pembacaan kompas beserta metadata sensor & akurasinya (US-11).
+class CompassReading {
+  final double? azimuthDegrees;
+  final CompassAccuracy accuracy;
+  final bool hasMagnetometer;
+  final DateTime timestamp;
+
+  const CompassReading({
+    required this.azimuthDegrees,
+    required this.accuracy,
+    this.hasMagnetometer = true,
+    required this.timestamp,
+  });
+
+  bool get needsCalibration =>
+      hasMagnetometer &&
+      (accuracy == CompassAccuracy.low ||
+          accuracy == CompassAccuracy.unreliable);
+
+  factory CompassReading.fromMap(Map<dynamic, dynamic> map) {
+    final rawAzimuth = map['azimuthDegrees'];
+    final hasSensor = map['hasMagnetometer'] as bool? ?? true;
+    final rawAcc = (map['accuracy'] as num?)?.toInt();
+    final tsMs = (map['timestamp'] as num?)?.toInt();
+
+    return CompassReading(
+      azimuthDegrees: rawAzimuth is num ? rawAzimuth.toDouble() : null,
+      accuracy: hasSensor
+          ? _parseAccuracy(rawAcc)
+          : CompassAccuracy.unavailable,
+      hasMagnetometer: hasSensor,
+      timestamp: tsMs != null
+          ? DateTime.fromMillisecondsSinceEpoch(tsMs)
+          : DateTime.now(),
+    );
+  }
+
+  static CompassAccuracy _parseAccuracy(int? code) {
+    return switch (code) {
+      3 => CompassAccuracy.high,
+      2 => CompassAccuracy.medium,
+      1 => CompassAccuracy.low,
+      0 => CompassAccuracy.unreliable,
+      _ => CompassAccuracy.unavailable,
+    };
+  }
+}
+
 /// State kesiapan GNSS dari sistem Android.
 class GnssNativeState {
   final bool hasPermission;
   final bool isGpsEnabled;
   final bool isTracking;
   final bool isMonitoring;
+  final bool hasMagnetometer;
 
   const GnssNativeState({
     required this.hasPermission,
     required this.isGpsEnabled,
     this.isTracking = false,
     this.isMonitoring = false,
+    this.hasMagnetometer = true,
   });
 
   factory GnssNativeState.fromMap(Map<dynamic, dynamic> map) {
@@ -21,6 +80,7 @@ class GnssNativeState {
       isGpsEnabled: map['isGpsEnabled'] as bool? ?? false,
       isTracking: map['isTracking'] as bool? ?? false,
       isMonitoring: map['isMonitoring'] as bool? ?? false,
+      hasMagnetometer: map['hasMagnetometer'] as bool? ?? true,
     );
   }
 }
@@ -39,6 +99,9 @@ class GnssChannel {
   );
   static const EventChannel _compassEventChannel = EventChannel(
     'com.hikenav/compass_stream',
+  );
+  static const EventChannel _compassReadingEventChannel = EventChannel(
+    'com.hikenav/compass_reading_stream',
   );
 
   static Future<GnssNativeState?> getGnssState() async {
@@ -140,6 +203,16 @@ class GnssChannel {
   static Stream<double> get compassStream {
     return _compassEventChannel.receiveBroadcastStream().map((dynamic event) {
       return (event as num).toDouble();
+    });
+  }
+
+  /// Aliran data kompas lengkap dengan akurasi & ketersediaan magnetometer (US-11)
+  static Stream<CompassReading> get compassReadingStream {
+    return _compassReadingEventChannel.receiveBroadcastStream().map((
+      dynamic event,
+    ) {
+      final map = Map<dynamic, dynamic>.from(event as Map);
+      return CompassReading.fromMap(map);
     });
   }
 }

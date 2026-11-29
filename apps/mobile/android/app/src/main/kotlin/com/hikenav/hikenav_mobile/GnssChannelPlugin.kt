@@ -41,10 +41,13 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
         const val FIX_CHANNEL_NAME = "com.hikenav/gnss_fix_stream"
         const val STATUS_CHANNEL_NAME = "com.hikenav/gnss_status_stream"
         const val COMPASS_CHANNEL_NAME = "com.hikenav/compass_stream"
+        const val COMPASS_READING_CHANNEL_NAME = "com.hikenav/compass_reading_stream"
 
         private const val MIN_INTERVAL_MS = 2000L // L0 PRD: interval sampel 2 dtk
         private const val MIN_DISTANCE_M = 0f     // Semua fix dikirim; gating dilakukan di Dart/geo_core
         private const val REQUEST_CODE_LOCATION = 4001
+        private const val COMPASS_FILTER_ALPHA = 0.18f
+        private const val COMPASS_MIN_EMIT_INTERVAL_MS = 50L
     }
 
     private val locationManager: LocationManager =
@@ -59,6 +62,7 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
     private var fixEventSink: EventChannel.EventSink? = null
     private var statusEventSink: EventChannel.EventSink? = null
     private var compassEventSink: EventChannel.EventSink? = null
+    private var compassReadingEventSink: EventChannel.EventSink? = null
 
     private var isLocationUpdatesActive = false
     private var isMonitoringActive = false
@@ -66,6 +70,11 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
 
     private var latestSatellitesUsed = 0
     private var latestSatellitesVisible = 0
+    private var latestCompassAccuracy = SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM
+    private var latestAzimuthDeg: Double? = null
+    private var lastCompassEmitMs = 0L
+    private var hasGravitySample = false
+    private var hasGeomagneticSample = false
 
     fun attachActivity(activity: Activity?) {
         this.activity = activity
@@ -107,25 +116,70 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
     private val gravity = FloatArray(3)
     private val geomagnetic = FloatArray(3)
 
+    private fun lowPassFilter(input: FloatArray, output: FloatArray) {
+        for (i in 0 until 3) {
+            output[i] = output[i] + COMPASS_FILTER_ALPHA * (input[i] - output[i])
+        }
+    }
+
+    private fun emitCompassReading(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastCompassEmitMs < COMPASS_MIN_EMIT_INTERVAL_MS) return
+        lastCompassEmitMs = now
+
+        val available = hasCompassSensors()
+        val azimuth = latestAzimuthDeg
+        val readingMap = HashMap<String, Any?>(4).apply {
+            put("azimuthDegrees", if (available) azimuth else null)
+            put("accuracy", if (available) latestCompassAccuracy else -1)
+            put("hasMagnetometer", available)
+            put("timestamp", now)
+        }
+
+        mainHandler.post {
+            if (available && azimuth != null) {
+                compassEventSink?.success(azimuth)
+            }
+            compassReadingEventSink?.success(readingMap)
+        }
+    }
+
     private val sensorListener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
             when (event.sensor.type) {
-                Sensor.TYPE_ACCELEROMETER ->
-                    System.arraycopy(event.values, 0, gravity, 0, 3)
-                Sensor.TYPE_MAGNETIC_FIELD ->
-                    System.arraycopy(event.values, 0, geomagnetic, 0, 3)
+                Sensor.TYPE_ACCELEROMETER -> {
+                    if (!hasGravitySample) {
+                        System.arraycopy(event.values, 0, gravity, 0, 3)
+                        hasGravitySample = true
+                    } else {
+                        lowPassFilter(event.values, gravity)
+                    }
+                }
+                Sensor.TYPE_MAGNETIC_FIELD -> {
+                    if (!hasGeomagneticSample) {
+                        System.arraycopy(event.values, 0, geomagnetic, 0, 3)
+                        hasGeomagneticSample = true
+                    } else {
+                        lowPassFilter(event.values, geomagnetic)
+                    }
+                }
             }
+            if (!hasGravitySample || !hasGeomagneticSample) return
+
             val rotationMatrix = FloatArray(9)
             if (SensorManager.getRotationMatrix(rotationMatrix, null, gravity, geomagnetic)) {
                 val orientation = FloatArray(3)
                 SensorManager.getOrientation(rotationMatrix, orientation)
-                val azimuthDeg = ((Math.toDegrees(orientation[0].toDouble()) + 360) % 360)
-                compassEventSink?.success(azimuthDeg)
+                latestAzimuthDeg = ((Math.toDegrees(orientation[0].toDouble()) + 360) % 360)
+                emitCompassReading()
             }
         }
 
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
-            // Akurasi sensor kompas ditangani pada layer UI US-11
+            if (sensor?.type == Sensor.TYPE_MAGNETIC_FIELD) {
+                latestCompassAccuracy = accuracy
+                emitCompassReading(force = true)
+            }
         }
     }
 
@@ -140,7 +194,8 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
                         "hasPermission" to hasLocationPermission(),
                         "isGpsEnabled" to isGpsEnabled(),
                         "isTracking" to isTrackingActive,
-                        "isMonitoring" to isMonitoringActive
+                        "isMonitoring" to isMonitoringActive,
+                        "hasMagnetometer" to hasCompassSensors()
                     )
                 )
             }
@@ -253,6 +308,17 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
         }
     }
 
+    inner class CompassReadingStreamHandler : EventChannel.StreamHandler {
+        override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+            compassReadingEventSink = events
+            emitCompassReading(force = true)
+        }
+
+        override fun onCancel(arguments: Any?) {
+            compassReadingEventSink = null
+        }
+    }
+
     // -------------------------------------------------------------------------
     // Location & GnssStatus updates
     // -------------------------------------------------------------------------
@@ -307,11 +373,16 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
         if (accelerometer != null && magnetometer != null) {
             sensorManager.registerListener(sensorListener, accelerometer, SensorManager.SENSOR_DELAY_UI)
             sensorManager.registerListener(sensorListener, magnetometer, SensorManager.SENSOR_DELAY_UI)
+        } else {
+            emitCompassReading(force = true)
         }
     }
 
     private fun stopCompassUpdates() {
         sensorManager.unregisterListener(sensorListener)
+        hasGravitySample = false
+        hasGeomagneticSample = false
+        latestAzimuthDeg = null
     }
 
     // -------------------------------------------------------------------------
@@ -382,5 +453,10 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
 
     private fun isGpsEnabled(): Boolean {
         return locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+    }
+
+    private fun hasCompassSensors(): Boolean {
+        return sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD) != null &&
+            sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null
     }
 }

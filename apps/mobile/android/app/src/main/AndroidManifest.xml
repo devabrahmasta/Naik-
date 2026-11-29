@@ -9,6 +9,7 @@
     <!-- Izin foreground service tipe location (US-04, Android targetSdk 34+) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Izin notifikasi (US-06, Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

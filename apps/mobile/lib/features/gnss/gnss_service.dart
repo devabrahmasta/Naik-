@@ -43,6 +43,7 @@ class GnssService {
   final Future<GnssNativeState?> Function()? _nativeStateReader;
   final Stream<GnssFix>? _customFixStream;
   final Stream<GnssStatusSnapshot>? _customStatusStream;
+  final Stream<CompassReading>? _customCompassReadingStream;
 
   final StreamController<GnssFix> _fixController =
       StreamController<GnssFix>.broadcast();
@@ -50,30 +51,41 @@ class GnssService {
       StreamController<GnssStatusSnapshot>.broadcast();
   final StreamController<double> _compassController =
       StreamController<double>.broadcast();
+  final StreamController<CompassReading> _compassReadingController =
+      StreamController<CompassReading>.broadcast();
   final StreamController<GnssReadiness> _readinessController =
       StreamController<GnssReadiness>.broadcast();
 
   StreamSubscription<GnssFix>? _replayFixSubscription;
   StreamSubscription<GnssStatusSnapshot>? _replayStatusSubscription;
+  StreamSubscription<CompassReading>? _replayCompassSubscription;
   StreamSubscription<GnssFix>? _hardwareFixSubscription;
   StreamSubscription<GnssStatusSnapshot>? _hardwareStatusSubscription;
-  StreamSubscription<double>? _hardwareCompassSubscription;
+  StreamSubscription<CompassReading>? _hardwareCompassSubscription;
   bool _hardwareMonitoringStarted = false;
   bool _foregroundTrackingStarted = false;
+  CompassReading? _latestCompassReading;
 
   GnssReadiness _currentReadiness =
       const GnssReadiness(state: GnssReadinessState.checking);
 
   GnssService({
-    this._mode = GnssSourceMode.hardware,
-    this._nativeStateReader,
-    this._customFixStream,
-    this._customStatusStream,
-  });
+    GnssSourceMode mode = GnssSourceMode.hardware,
+    Future<GnssNativeState?> Function()? nativeStateReader,
+    Stream<GnssFix>? customFixStream,
+    Stream<GnssStatusSnapshot>? customStatusStream,
+    Stream<CompassReading>? customCompassReadingStream,
+  }) : _mode = mode,
+       _nativeStateReader = nativeStateReader,
+       _customFixStream = customFixStream,
+       _customStatusStream = customStatusStream,
+       _customCompassReadingStream = customCompassReadingStream;
 
   GnssSourceMode get mode => _mode;
 
   GnssReadiness get currentReadiness => _currentReadiness;
+
+  CompassReading? get latestCompassReading => _latestCompassReading;
 
   /// Aliran fix GNSS (broadcast stream).
   Stream<GnssFix> get fixStream => _fixController.stream;
@@ -83,6 +95,10 @@ class GnssService {
 
   /// Aliran derajat azimuth kompas dari magnetometer (broadcast stream).
   Stream<double> get compassStream => _compassController.stream;
+
+  /// Aliran pembacaan kompas lengkap beserta akurasi sensor (US-11).
+  Stream<CompassReading> get compassReadingStream =>
+      _compassReadingController.stream;
 
   /// Aliran perubahan kesiapan izin dan GPS.
   Stream<GnssReadiness> get readinessStream => _readinessController.stream;
@@ -169,7 +185,9 @@ class GnssService {
   Future<void> start({bool startForegroundTracking = false}) async {
     await stop();
 
-    if (_customFixStream != null || _customStatusStream != null) {
+    if (_customFixStream != null ||
+        _customStatusStream != null ||
+        _customCompassReadingStream != null) {
       await checkReadiness();
       if (_customFixStream != null) {
         _hardwareFixSubscription = _customFixStream.listen(
@@ -181,6 +199,12 @@ class GnssService {
         _hardwareStatusSubscription = _customStatusStream.listen(
           _statusController.add,
           onError: _statusController.addError,
+        );
+      }
+      if (_customCompassReadingStream != null) {
+        _hardwareCompassSubscription = _customCompassReadingStream.listen(
+          _emitCompassReading,
+          onError: _compassReadingController.addError,
         );
       }
       return;
@@ -202,23 +226,28 @@ class GnssService {
   Future<void> stop({bool stopForegroundTracking = false}) async {
     final replayFixSub = _replayFixSubscription;
     final replayStatusSub = _replayStatusSubscription;
+    final replayCompassSub = _replayCompassSubscription;
     final hwFixSub = _hardwareFixSubscription;
     final hwStatusSub = _hardwareStatusSubscription;
     final hwCompassSub = _hardwareCompassSubscription;
 
     _replayFixSubscription = null;
     _replayStatusSubscription = null;
+    _replayCompassSubscription = null;
     _hardwareFixSubscription = null;
     _hardwareStatusSubscription = null;
     _hardwareCompassSubscription = null;
 
     if (replayFixSub != null) await replayFixSub.cancel();
     if (replayStatusSub != null) await replayStatusSub.cancel();
+    if (replayCompassSub != null) await replayCompassSub.cancel();
     if (hwFixSub != null) await hwFixSub.cancel();
     if (hwStatusSub != null) await hwStatusSub.cancel();
     if (hwCompassSub != null) await hwCompassSub.cancel();
 
-    if (_mode == GnssSourceMode.hardware && _customFixStream == null) {
+    if (_mode == GnssSourceMode.hardware &&
+        _customFixStream == null &&
+        _customCompassReadingStream == null) {
       if (_hardwareMonitoringStarted) {
         await GnssChannel.stopGnssMonitoring();
         _hardwareMonitoringStarted = false;
@@ -235,7 +264,19 @@ class GnssService {
     await _fixController.close();
     await _statusController.close();
     await _compassController.close();
+    await _compassReadingController.close();
     await _readinessController.close();
+  }
+
+  void _emitCompassReading(CompassReading reading) {
+    _latestCompassReading = reading;
+    if (!_compassReadingController.isClosed) {
+      _compassReadingController.add(reading);
+    }
+    final azimuth = reading.azimuthDegrees;
+    if (azimuth != null && !_compassController.isClosed) {
+      _compassController.add(azimuth);
+    }
   }
 
   GnssReadiness _updateReadiness(GnssReadiness next) {
@@ -278,9 +319,12 @@ class GnssService {
       },
     );
 
-    _hardwareCompassSubscription = GnssChannel.compassStream.listen(
-      (azimuth) {
-        if (!_compassController.isClosed) _compassController.add(azimuth);
+    _hardwareCompassSubscription = GnssChannel.compassReadingStream.listen(
+      _emitCompassReading,
+      onError: (Object err) {
+        if (!_compassReadingController.isClosed) {
+          _compassReadingController.addError(err);
+        }
       },
     );
   }
@@ -298,6 +342,9 @@ class GnssService {
       (snapshot) {
         if (!_statusController.isClosed) _statusController.add(snapshot);
       },
+    );
+    _replayCompassSubscription = ReplayGnssSource.defaultCompassStream().listen(
+      _emitCompassReading,
     );
   }
 }
@@ -571,5 +618,49 @@ class ReplayGnssSource {
     }
 
     return fromFixes(fixes, useRealTimings: false);
+  }
+
+  /// Stream pembacaan kompas simulasi untuk testing tanpa hardware (US-11).
+  static Stream<CompassReading> defaultCompassStream({
+    Duration interval = const Duration(milliseconds: 200),
+    int ticks = 12,
+  }) {
+    final base = DateTime(2026, 11, 23, 8, 0, 0);
+    late final StreamController<CompassReading> controller;
+    Timer? timer;
+    int t = 0;
+
+    void emitNext() {
+      if (controller.isClosed || t >= ticks) {
+        controller.close();
+        return;
+      }
+
+      controller.add(
+        CompassReading(
+          azimuthDegrees: (15.0 + t * 5.0) % 360.0,
+          accuracy: CompassAccuracy.high,
+          hasMagnetometer: true,
+          timestamp: base.add(Duration(milliseconds: t * 200)),
+        ),
+      );
+      t++;
+
+      if (t >= ticks) {
+        controller.close();
+        return;
+      }
+      timer = Timer(interval, emitNext);
+    }
+
+    controller = StreamController<CompassReading>(
+      onListen: emitNext,
+      onCancel: () {
+        timer?.cancel();
+        timer = null;
+      },
+    );
+
+    return controller.stream;
   }
 }

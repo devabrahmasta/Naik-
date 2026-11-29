@@ -43,7 +43,7 @@ void main() {
     expect(find.text('Status GNSS'), findsOneWidget);
     expect(find.text('Izin lokasi diperlukan'), findsOneWidget);
 
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Buka Peta Offline'));

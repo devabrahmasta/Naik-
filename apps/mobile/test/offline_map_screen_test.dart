@@ -93,7 +93,7 @@ void main() {
     await tester.pumpAndSettle();
 
     fixes.add(fix(accuracy: 35));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Sinyal GPS lemah'), findsOneWidget);
   });
 }

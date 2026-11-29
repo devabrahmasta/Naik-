@@ -140,7 +140,7 @@ void main() {
     await tester.pumpWidget(app(AppShell(loadHistory: () async => [])));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Lihat jalur'));
+    await tester.tap(find.text('Merbabu'));
     await tester.pumpAndSettle();
     expect(find.byType(MountainDetailScreen), findsOneWidget);
     expect(find.text('Pilih jalur'), findsOneWidget);

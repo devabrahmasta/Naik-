@@ -15,3 +15,4 @@ export 'src/elevation/srtm_elevation.dart';
 export 'src/elevation/elevation_profile.dart';
 export 'src/log/fix_log.dart';
 export 'src/waypoint/waypoint.dart';
+export 'src/navigation_monitor.dart';

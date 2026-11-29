@@ -27,9 +27,20 @@ Future<void> pickGpxFile(
   BuildContext context,
   void Function(List<GeoPoint> points) onRoute,
 ) async {
-  final file = await FilePicker.pickFile(dialogTitle: 'Pilih berkas GPX');
-  if (file == null || !context.mounted) return; // pengguna batal
-  final text = utf8.decode(await file.readAsBytes(), allowMalformed: true);
+  final String text;
+  try {
+    final file = await FilePicker.pickFile(dialogTitle: 'Pilih berkas GPX');
+    if (file == null) return; // pengguna batal
+    text = utf8.decode(await file.readAsBytes(), allowMalformed: true);
+  } catch (e) {
+    // PRD US-05: berkas bermasalah memberi pesan, tidak crash.
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Berkas tidak bisa dibuka.')),
+      );
+    }
+    return;
+  }
   if (!context.mounted) return;
   openGpxText(context, text, onRoute);
 }

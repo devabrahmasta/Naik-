@@ -54,6 +54,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   style: AppTypography.caption,
                 ),
                 const SizedBox(height: 16),
+                if (snap.connectionState != ConnectionState.done)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 48),
+                    child: Column(
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(height: 12),
+                        Text('Memuat riwayat…', style: AppTypography.label),
+                      ],
+                    ),
+                  ),
                 if (snap.connectionState == ConnectionState.done &&
                     hikes.isEmpty)
                   const Text(
@@ -106,7 +117,7 @@ class _HikeCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  '${t.day}/${t.month}/${t.year}',
+                  formatDateTime(t),
                   style: AppTypography.caption.copyWith(color: AppColors.ink),
                 ),
               ),

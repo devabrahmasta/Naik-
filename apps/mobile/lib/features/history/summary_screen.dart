@@ -66,7 +66,7 @@ class SummaryScreen extends StatelessWidget {
       children: [
         const Text('Pendakian selesai', style: AppTypography.title),
         Text(
-          '${session.routeName ?? 'Tanpa nama jalur'} · ${_date(session.startedAt)}',
+          '${session.routeName ?? 'Tanpa nama jalur'} · ${formatDateTime(session.startedAt)}',
           style: AppTypography.caption,
         ),
         const SizedBox(height: 16),
@@ -144,9 +144,6 @@ class SummaryScreen extends StatelessWidget {
     );
   }
 }
-
-String _date(DateTime t) =>
-    '${t.day.toString().padLeft(2, '0')}/${t.month.toString().padLeft(2, '0')}/${t.year}';
 
 class _BigTile extends StatelessWidget {
   final String value;

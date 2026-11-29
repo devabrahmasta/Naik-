@@ -4,24 +4,26 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geo_core/geo_core.dart';
 
+import '../../core/simulation/simulation.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/hike_widgets.dart';
 import '../explore/catalog.dart';
 import '../gnss/gnss_service.dart';
-import '../map/offline_package_manager.dart';
 import 'navigation_screen.dart';
 
-/// Layar 06 Persiapan mendaki: status GPS, daftar periksa, pil "Mulai pendakian".
+/// Layar 06 Persiapan mendaki. "Mulai pendakian" baru aktif setelah semua
+/// butir wajib tercentang: GPS dan peta dicek otomatis (dengan loading),
+/// baterai dan rencana pendakian dicentang sendiri oleh pengguna.
 class PrepareScreen extends StatefulWidget {
   final Trail trail;
   final GnssService? gnssService; // diisi di tes
-  final Future<bool> Function()? packageReady; // diisi di tes
+  final Future<String?> Function(Trail? trail) findMap; // diisi di tes
 
   const PrepareScreen({
     super.key,
     required this.trail,
     this.gnssService,
-    this.packageReady,
+    this.findMap = offlineMapPath,
   });
 
   @override
@@ -31,33 +33,28 @@ class PrepareScreen extends StatefulWidget {
 class _PrepareScreenState extends State<PrepareScreen> {
   late final GnssService _service;
   late final bool _ownsService;
+  late final bool _simulating;
   StreamSubscription<GnssFix>? _sub;
   GnssFix? _fix;
-  bool _packageReady = false;
+  bool? _offlineMap; // null = masih memeriksa
+  bool _battery = false;
+  bool _toldSomeone = false;
 
   @override
   void initState() {
     super.initState();
+    _simulating = simulationMode.value && widget.gnssService == null;
     _ownsService = widget.gnssService == null;
     _service = widget.gnssService ?? GnssService(mode: GnssSourceMode.hardware);
-    _sub = _service.fixStream.listen((fix) {
-      if (mounted) setState(() => _fix = fix);
-    });
-    _service.start();
-    _checkPackage();
-  }
-
-  Future<void> _checkPackage() async {
-    bool ready;
-    try {
-      final check =
-          widget.packageReady ??
-          () => OfflinePackageManager().isReady(widget.trail.package);
-      ready = await check();
-    } catch (_) {
-      ready = false; // pemeriksaan gagal dianggap belum siap
+    if (!_simulating) {
+      _sub = _service.fixStream.listen((fix) {
+        if (mounted) setState(() => _fix = fix);
+      });
+      _service.start();
     }
-    if (mounted) setState(() => _packageReady = ready);
+    widget.findMap(widget.trail).then((path) {
+      if (mounted) setState(() => _offlineMap = path != null);
+    });
   }
 
   @override
@@ -67,37 +64,19 @@ class _PrepareScreenState extends State<PrepareScreen> {
     super.dispose();
   }
 
-  bool get _gpsGood => _fix != null && _fix!.accuracy <= FixGating().aMax;
+  bool get _gpsOk =>
+      _simulating || (_fix != null && _fix!.accuracy <= FixGating().aMax);
+  bool get _mapChecked => _offlineMap != null;
 
-  Future<void> _start() async {
-    if (!_gpsGood) {
-      // UX kondisi khusus: Mulai tetap bisa ditekan setelah konfirmasi.
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: const Text('GPS belum akurat'),
-          content: const Text(
-            'Posisi belum terkunci dengan akurasi 30 m. Tetap mulai pendakian?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: const Text('Tunggu'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(c, true),
-              child: const Text('Tetap mulai'),
-            ),
-          ],
-        ),
-      );
-      if (ok != true) return;
-    }
-    if (!mounted) return;
+  int get _doneCount =>
+      [_gpsOk, _mapChecked, _battery, _toldSomeone].where((d) => d).length;
+
+  void _start() {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => NavigationScreen(
           routeName: '${widget.trail.mountainName} via ${widget.trail.name}',
+          trail: widget.trail,
         ),
       ),
     );
@@ -106,14 +85,17 @@ class _PrepareScreenState extends State<PrepareScreen> {
   @override
   Widget build(BuildContext context) {
     final fix = _fix;
+    final ready = _doneCount == 4;
     return PhotoHeaderPage(
       photo: widget.trail.photo,
       bottom: SizedBox(
         width: double.infinity,
         child: PillButton(
-          label: 'Mulai pendakian',
-          icon: Icons.hiking_rounded,
-          onPressed: _start,
+          label: ready
+              ? 'Mulai pendakian'
+              : 'Lengkapi daftar periksa ($_doneCount/4)',
+          icon: ready ? Icons.hiking_rounded : null,
+          onPressed: ready ? _start : null,
         ),
       ),
       children: [
@@ -123,65 +105,54 @@ class _PrepareScreenState extends State<PrepareScreen> {
           '${widget.trail.name} · Gunung ${widget.trail.mountainName}',
           style: AppTypography.caption,
         ),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: _gpsGood ? AppColors.tonal : AppColors.warnBg,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
+        const SizedBox(height: 20),
+        const Text('Dicek otomatis', style: AppTypography.headline),
+        const SizedBox(height: 8),
+        SurfaceCard(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
             children: [
-              Icon(
-                _gpsGood
-                    ? Icons.gps_fixed_rounded
-                    : Icons.gps_not_fixed_rounded,
-                color: _gpsGood ? AppColors.primaryText : AppColors.accentText,
+              _AutoCheck(
+                icon: Icons.gps_fixed_rounded,
+                title: 'Posisi GPS',
+                loading: !_gpsOk,
+                loadingText: fix == null
+                    ? 'Mencari satelit…'
+                    : 'Akurasi ${fix.accuracy.round()} m, menunggu ≤ 30 m…',
+                doneText: _simulating
+                    ? 'Mode simulasi'
+                    : '${fix?.satellitesUsed ?? 0} satelit · akurasi '
+                          '${fix?.accuracy.round() ?? 0} m',
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _gpsGood ? 'GPS siap' : 'Mencari satelit',
-                      style: AppTypography.headline,
-                    ),
-                    Text(
-                      fix == null
-                          ? 'Belum ada posisi'
-                          : '${fix.satellitesUsed} satelit · akurasi '
-                                '${fix.accuracy.toStringAsFixed(0)} m',
-                      style: AppTypography.caption,
-                    ),
-                  ],
-                ),
+              _AutoCheck(
+                icon: Icons.map_outlined,
+                title: 'Peta',
+                loading: !_mapChecked,
+                loadingText: 'Memeriksa paket offline…',
+                doneText: _offlineMap == true
+                    ? 'Paket offline siap'
+                    : 'Peta online (butuh sinyal)',
+                warn: _offlineMap == false,
               ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        const Text('Daftar periksa', style: AppTypography.headline),
+        const SizedBox(height: 20),
+        const Text('Centang sendiri', style: AppTypography.headline),
         const SizedBox(height: 8),
         SurfaceCard(
+          padding: const EdgeInsets.symmetric(vertical: 4),
           child: Column(
             children: [
-              _CheckRow(
-                done: _packageReady,
-                label: 'Paket peta offline',
-                detail: _packageReady ? 'Siap offline' : 'Belum diunduh',
+              _ManualCheck(
+                title: 'Baterai penuh dan bawa power bank',
+                value: _battery,
+                onChanged: (v) => setState(() => _battery = v),
               ),
-              _CheckRow(
-                done: _gpsGood,
-                label: 'Posisi GPS (akurasi ≤ 30 m)',
-                detail: _gpsGood ? 'Terkunci' : 'Menunggu',
-              ),
-              // shortcut: baterai belum dibaca dari sistem (perlu paket baru);
-              // tambahkan battery_plus bila ambang baterai rendah sudah diputuskan.
-              const _CheckRow(
-                done: false,
-                label: 'Baterai dan power bank',
-                detail: 'Periksa sendiri',
+              _ManualCheck(
+                title: 'Rencana pendakian sudah dikabarkan ke keluarga atau basecamp',
+                value: _toldSomeone,
+                onChanged: (v) => setState(() => _toldSomeone = v),
               ),
             ],
           ),
@@ -196,32 +167,76 @@ class _PrepareScreenState extends State<PrepareScreen> {
   }
 }
 
-class _CheckRow extends StatelessWidget {
-  final bool done;
-  final String label;
-  final String detail;
+class _AutoCheck extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final bool loading;
+  final String loadingText;
+  final String doneText;
+  final bool warn;
 
-  const _CheckRow({
-    required this.done,
-    required this.label,
-    required this.detail,
+  const _AutoCheck({
+    required this.icon,
+    required this.title,
+    required this.loading,
+    required this.loadingText,
+    required this.doneText,
+    this.warn = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          Icon(
-            done ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
-            color: done ? AppColors.primary : AppColors.ink2,
+    return ListTile(
+      leading: Icon(icon, color: AppColors.primaryText),
+      title: Text(title, style: AppTypography.label),
+      subtitle: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 200),
+        child: Text(
+          loading ? loadingText : doneText,
+          key: ValueKey(loading),
+          style: AppTypography.caption.copyWith(
+            color: warn ? AppColors.accentText : AppColors.ink2,
           ),
-          const SizedBox(width: 12),
-          Expanded(child: Text(label, style: AppTypography.label)),
-          Text(detail, style: AppTypography.caption),
-        ],
+        ),
       ),
+      trailing: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 200),
+        child: loading
+            ? const SizedBox(
+                key: ValueKey('loading'),
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              )
+            : Icon(
+                Icons.check_circle_rounded,
+                key: const ValueKey('done'),
+                color: warn ? AppColors.accent : AppColors.primary,
+              ),
+      ),
+    );
+  }
+}
+
+class _ManualCheck extends StatelessWidget {
+  final String title;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _ManualCheck({
+    required this.title,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CheckboxListTile(
+      value: value,
+      onChanged: (v) => onChanged(v ?? false),
+      title: Text(title, style: AppTypography.body),
+      activeColor: AppColors.primary,
+      controlAffinity: ListTileControlAffinity.trailing,
     );
   }
 }

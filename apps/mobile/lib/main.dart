@@ -72,7 +72,18 @@ class _StartGateState extends State<StartGate> {
   @override
   Widget build(BuildContext context) {
     if (_ready == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 12),
+              Text('Memeriksa izin lokasi…', style: AppTypography.label),
+            ],
+          ),
+        ),
+      );
     }
     if (_ready!) return const AppShell();
     return LocationPermissionScreen(

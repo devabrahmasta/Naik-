@@ -31,13 +31,13 @@ class HomeScreen extends StatelessWidget {
           children: [
             const PhotoBox(
               photo: 'merbabu-green.jpg',
-              height: 240,
+              height: 280,
               width: double.infinity,
               radius: 0,
             ),
             // Gradien gelap di belakang teks putih (design.md bagian 2).
             Container(
-              height: 240,
+              height: 280,
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
@@ -47,7 +47,7 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: EdgeInsets.fromLTRB(16, top + 24, 16, 0),
+              padding: EdgeInsets.fromLTRB(16, top + 48, 16, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -59,7 +59,7 @@ class HomeScreen extends StatelessWidget {
                     'Mau mendaki ke mana hari ini?',
                     style: AppTypography.body.copyWith(color: Colors.white),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 36),
                   Material(
                     color: AppColors.surface,
                     shape: const StadiumBorder(),

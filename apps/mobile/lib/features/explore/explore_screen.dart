@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/confirm_sheet.dart';
 import '../../core/widgets/hike_widgets.dart';
 import '../map/package_download_screen.dart';
 import 'catalog.dart';
@@ -10,7 +11,9 @@ import 'trail_row.dart';
 
 /// Tab Jelajah: cari dan daftar semua gunung.
 class ExploreScreen extends StatefulWidget {
-  const ExploreScreen({super.key});
+  final FocusNode? searchFocus; // dari Beranda: kolom cari langsung aktif
+
+  const ExploreScreen({super.key, this.searchFocus});
 
   @override
   State<ExploreScreen> createState() => _ExploreScreenState();
@@ -36,6 +39,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
           const Text('Jelajah', style: AppTypography.title),
           const SizedBox(height: 12),
           TextField(
+            focusNode: widget.searchFocus,
+            textInputAction: TextInputAction.search,
             onChanged: (v) => setState(() => _query = v),
             decoration: InputDecoration(
               hintText: 'Cari gunung atau jalur',
@@ -100,35 +105,63 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 }
 
-/// Tab Unduhan: paket offline per jalur (US-03, layar 05).
+/// Daftar paket offline per jalur (US-03, layar 05). Dibuka dari Pengaturan.
 class DownloadsScreen extends StatelessWidget {
   const DownloadsScreen({super.key});
 
+  void _open(BuildContext context, Trail trail) {
+    if (!trail.packageAvailable) {
+      showInfoSheet(
+        context,
+        icon: Icons.cloud_off_rounded,
+        title: 'Paket belum tersedia',
+        message:
+            'Paket offline ${trail.name} belum diunggah tim. Selama ada sinyal, '
+            'layar navigasi memakai peta online.',
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PackageDownloadScreen(manifest: trail.package),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: ListView(
+    return Scaffold(
+      appBar: AppBar(title: const Text('Paket offline')),
+      body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('Unduhan', style: AppTypography.title),
           const Text(
-            'Paket peta dan elevasi per jalur untuk dipakai offline.',
+            'Peta dan data ketinggian per jalur untuk dipakai tanpa sinyal.',
             style: AppTypography.caption,
           ),
           const SizedBox(height: 16),
           for (final trail in allTrails)
             TrailRow(
               trail: trail,
-              trailing: Text(
-                trail.package.estimatedSizeLabel,
-                style: AppTypography.caption,
-              ),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      PackageDownloadScreen(manifest: trail.package),
+              trailing: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: trail.packageAvailable
+                      ? AppColors.tonal
+                      : AppColors.divider,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  trail.packageAvailable
+                      ? trail.package.estimatedSizeLabel
+                      : 'Belum ada',
+                  style: AppTypography.caption,
                 ),
               ),
+              onTap: () => _open(context, trail),
             ),
         ],
       ),

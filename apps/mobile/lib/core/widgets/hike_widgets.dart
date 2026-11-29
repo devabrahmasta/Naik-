@@ -29,6 +29,14 @@ class PhotoBox extends StatelessWidget {
         width: width,
         height: height,
         fit: BoxFit.cover,
+        // Foto muncul pelan setelah dimuat, latar tonal selama menunggu.
+        frameBuilder: (context, child, frame, sync) => sync
+            ? child
+            : AnimatedOpacity(
+                opacity: frame == null ? 0 : 1,
+                duration: const Duration(milliseconds: 250),
+                child: child,
+              ),
         errorBuilder: (context, error, stack) => Container(
           width: width,
           height: height,
@@ -281,14 +289,39 @@ class SurfaceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Warna di Material (bukan Container) supaya efek ketuk ListTile terlihat.
     return Container(
-      padding: padding,
       decoration: BoxDecoration(
-        color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
         boxShadow: AppShadows.card,
       ),
-      child: child,
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(padding: padding, child: child),
+      ),
     );
   }
 }
+
+const _days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+/// "Sab, 29 Nov 2026 · 06.05"
+String formatDateTime(DateTime t) =>
+    '${_days[t.weekday - 1]}, ${t.day} ${_months[t.month - 1]} ${t.year} · '
+    '${t.hour.toString().padLeft(2, '0')}.${t.minute.toString().padLeft(2, '0')}';

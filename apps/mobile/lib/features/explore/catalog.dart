@@ -1,3 +1,5 @@
+import 'package:geo_core/geo_core.dart';
+
 import '../map/offline_package.dart';
 
 /// Katalog gunung dan jalur yang tampil di Beranda, Jelajah, dan Unduhan.
@@ -34,6 +36,8 @@ class Trail {
   final String photo;
   final String description;
   final List<String> posts;
+  final GeoPoint basecamp; // perkiraan, untuk mode simulasi
+  final GeoPoint summit; // perkiraan, untuk mode simulasi
 
   const Trail({
     required this.id,
@@ -47,7 +51,16 @@ class Trail {
     required this.photo,
     required this.description,
     required this.posts,
+    required this.basecamp,
+    required this.summit,
   });
+
+  /// Garis jalur buatan basecamp -> puncak, hanya untuk mode simulasi.
+  List<GeoPoint> get simulatedRoute => syntheticTrail(basecamp, summit);
+
+  /// Server paket offline belum ada, jadi semua paket belum bisa diunduh.
+  // shortcut: ubah jadi true per jalur setelah .mbtiles jalur itu diunggah.
+  bool get packageAvailable => false;
 
   /// Paket offline jalur ini (US-03).
   // shortcut: alamat unduhan masih contoh (example.invalid) seperti demo Ariz;
@@ -112,6 +125,8 @@ const mountains = [
           'Sabana 2',
           'Puncak Kenteng Songo',
         ],
+        basecamp: GeoPoint(-7.4925, 110.4430),
+        summit: GeoPoint(-7.4549, 110.4400),
       ),
       Trail(
         id: 'merbabu-suwanting',
@@ -131,6 +146,8 @@ const mountains = [
           'Pos 3 Dampo Awang',
           'Puncak Trianggulasi',
         ],
+        basecamp: GeoPoint(-7.4700, 110.4100),
+        summit: GeoPoint(-7.4549, 110.4400),
       ),
       Trail(
         id: 'merbabu-thekelan',
@@ -150,6 +167,8 @@ const mountains = [
           'Pos Gumuk Mentul',
           'Puncak Syarif',
         ],
+        basecamp: GeoPoint(-7.4180, 110.4500),
+        summit: GeoPoint(-7.4500, 110.4380),
       ),
       Trail(
         id: 'merbabu-wekas',
@@ -164,6 +183,8 @@ const mountains = [
         description:
             'Jalur terpendek dari sisi utara dengan area kemah luas di Pos 2.',
         posts: ['Basecamp Wekas', 'Pos 1', 'Pos 2 Wekas', 'Puncak Syarif'],
+        basecamp: GeoPoint(-7.4230, 110.4250),
+        summit: GeoPoint(-7.4500, 110.4380),
       ),
     ],
   ),
@@ -193,6 +214,8 @@ const mountains = [
           'Pos 3',
           'Puncak Sindoro',
         ],
+        basecamp: GeoPoint(-7.3270, 110.0250),
+        summit: GeoPoint(-7.3000, 109.9970),
       ),
     ],
   ),
@@ -221,6 +244,8 @@ const mountains = [
           'Pos 3 Seduplak Roto',
           'Puncak Buntu',
         ],
+        basecamp: GeoPoint(-7.3620, 110.0270),
+        summit: GeoPoint(-7.3840, 110.0700),
       ),
     ],
   ),

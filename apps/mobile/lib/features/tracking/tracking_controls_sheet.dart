@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:hikenav_mobile/core/theme/app_theme.dart';
+import 'package:hikenav_mobile/core/widgets/confirm_sheet.dart';
 
 import 'tracking_controller.dart';
 import 'tracking_models.dart';
@@ -28,43 +29,21 @@ class TrackingBackGuard extends StatelessWidget {
           canPop: !controller.isActive,
           onPopInvokedWithResult: (didPop, _) async {
             if (didPop || !controller.isActive) return;
-            final action = await showDialog<_BackAction>(
-              context: context,
-              builder: (dialogContext) {
-                return AlertDialog(
-                  title: const Text('Perekaman jalur aktif'),
-                  content: const Text(
-                    'Perekaman tetap berjalan di latar belakang bila Anda keluar tanpa mengakhirinya.',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () =>
-                          Navigator.of(dialogContext).pop(_BackAction.cancel),
-                      child: const Text('Lanjut mendaki'),
-                    ),
-                    TextButton(
-                      onPressed: () =>
-                          Navigator.of(dialogContext).pop(_BackAction.keepRunning),
-                      child: const Text('Tetap rekam & keluar'),
-                    ),
-                    FilledButton(
-                      onPressed: () =>
-                          Navigator.of(dialogContext).pop(_BackAction.stopAndExit),
-                      child: const Text('Akhiri rekaman'),
-                    ),
-                  ],
-                );
-              },
+            // Dua pilihan saja: rekaman jalan terus sampai diakhiri dengan sadar.
+            final stop = await showConfirmSheet(
+              context,
+              icon: Icons.warning_amber_rounded,
+              title: 'Akhiri rekaman?',
+              message:
+                  'Rekaman sedang berjalan. Keluar dari layar ini akan mengakhiri rekaman dan menyimpannya ke Riwayat.',
+              cancelLabel: 'Lanjut mendaki',
+              confirmLabel: 'Akhiri rekaman',
+              danger: true,
             );
-
-            if (!context.mounted || action == null || action == _BackAction.cancel) {
-              return;
-            }
-            if (action == _BackAction.stopAndExit) {
-              final completed = await controller.stopRecording();
-              if (onEnded != null) {
-                await onEnded!(completed);
-              }
+            if (!context.mounted || !stop) return;
+            final completed = await controller.stopRecording();
+            if (onEnded != null) {
+              await onEnded!(completed);
             }
             if (context.mounted) {
               Navigator.of(context).pop();
@@ -76,8 +55,6 @@ class TrackingBackGuard extends StatelessWidget {
     );
   }
 }
-
-enum _BackAction { cancel, keepRunning, stopAndExit }
 
 /// Sheet kontrol & metrik perekaman jalur pendakian offline (US-04).
 class TrackingControlsSheet extends StatelessWidget {
@@ -115,28 +92,14 @@ class TrackingControlsSheet extends StatelessWidget {
   }
 
   Future<void> _confirmAndStop(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Akhiri rekaman jalur?'),
-          content: const Text(
-            'Jalur yang terekam akan disimpan sebagai riwayat pendakian.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Akhiri'),
-            ),
-          ],
-        );
-      },
+    final confirmed = await showConfirmSheet(
+      context,
+      icon: Icons.stop_circle_outlined,
+      title: 'Akhiri rekaman jalur?',
+      message: 'Jalur yang terekam disimpan sebagai riwayat pendakian.',
+      confirmLabel: 'Akhiri',
+      danger: true,
     );
-
     if (confirmed != true) return;
     final completed = await controller.stopRecording();
     if (completed != null && onCompleted != null) {
@@ -154,7 +117,7 @@ class TrackingControlsSheet extends StatelessWidget {
         final metrics = controller.metrics;
 
         return Container(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
           decoration: const BoxDecoration(
             color: AppColors.bg,
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -164,6 +127,18 @@ class TrackingControlsSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Pegangan: tanda sheet bisa ditarik ke atas.
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.divider,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
               if (pendingRecovery != null && !controller.isActive) ...[
                 _RecoveryBanner(
                   session: pendingRecovery,
@@ -175,11 +150,7 @@ class TrackingControlsSheet extends StatelessWidget {
               _HeaderRow(status: status, routeName: routeName),
               const SizedBox(height: 12),
               _MetricRow(metrics: metrics),
-              if (compassSlot != null) ...[
-                const SizedBox(height: 12),
-                compassSlot!,
-              ],
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               _ActionButtons(
                 status: status,
                 onStart: () => controller.startRecording(routeName: routeName),
@@ -187,6 +158,10 @@ class TrackingControlsSheet extends StatelessWidget {
                 onResume: controller.resumeRecording,
                 onStop: () => _confirmAndStop(context),
               ),
+              if (compassSlot != null) ...[
+                const SizedBox(height: 12),
+                compassSlot!,
+              ],
             ],
           ),
         );
@@ -444,7 +419,7 @@ class _ActionButtons extends StatelessWidget {
             child: FilledButton.icon(
               onPressed: onStop,
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.accent,
+                backgroundColor: AppColors.danger,
                 shape: const StadiumBorder(),
               ),
               icon: const Icon(Icons.stop_rounded),

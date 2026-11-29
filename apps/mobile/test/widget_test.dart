@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geo_core/geo_core.dart';
 import 'package:hikenav_mobile/core/platform/gnss_channel.dart';
+import 'package:hikenav_mobile/core/theme/app_theme.dart';
 import 'package:hikenav_mobile/features/explore/catalog.dart';
+import 'package:hikenav_mobile/features/explore/explore_screen.dart';
 import 'package:hikenav_mobile/features/explore/mountain_detail_screen.dart';
 import 'package:hikenav_mobile/features/explore/trail_detail_screen.dart';
 import 'package:hikenav_mobile/features/gnss/gnss_service.dart';
@@ -82,24 +84,24 @@ void main() {
     addTearDown(service.dispose);
 
     await tester.pumpWidget(app(StartGate(gnssService: service)));
-    await tester.pumpAndSettle();
+    // Riwayat (tab tersembunyi) memuat dari berkas, jadi spinner-nya tidak
+    // pernah berhenti di tes; cukup beberapa frame, bukan pumpAndSettle.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.byType(AppShell), findsOneWidget);
     expect(find.text('Halo, Pendaki'), findsOneWidget);
   });
 
-  testWidgets('bottom nav membuka kelima tab', (tester) async {
+  testWidgets('bottom nav 4 tab, Paket offline ada di Pengaturan', (
+    tester,
+  ) async {
     await tester.pumpWidget(app(AppShell(loadHistory: () async => [])));
     await tester.pumpAndSettle();
 
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(find.text('Unduhan'), findsNothing);
     expect(find.text('Halo, Pendaki'), findsOneWidget);
-
-    await tester.tap(find.text('Unduhan'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Paket peta dan elevasi per jalur untuk dipakai offline.'),
-      findsOneWidget,
-    );
 
     await tester.tap(find.text('Jelajah'));
     await tester.pumpAndSettle();
@@ -111,7 +113,27 @@ void main() {
 
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
+    expect(find.text('Mode simulasi'), findsOneWidget);
+
+    await tester.tap(find.text('Paket offline'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DownloadsScreen), findsOneWidget);
+    await tester.tap(find.text('Jalur Selo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Paket belum tersedia'), findsOneWidget);
+  });
+
+  testWidgets('ketuk kolom cari di Beranda: Jelajah terbuka, kolom fokus', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(AppShell(loadHistory: () async => [])));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Cari gunung atau jalur'));
+    await tester.pumpAndSettle();
+
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.focusNode!.hasFocus, isTrue);
   });
 
   testWidgets('Beranda -> Gunung Merbabu -> Jalur Selo', (tester) async {
@@ -127,7 +149,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TrailDetailScreen), findsOneWidget);
     expect(find.text('Mulai'), findsOneWidget);
-    expect(find.textContaining('Unduh paket'), findsOneWidget);
+    expect(find.text('Paket offline'), findsOneWidget);
   });
 
   testWidgets('Jelajah: pencarian menyaring gunung', (tester) async {
@@ -143,7 +165,7 @@ void main() {
     expect(find.text('Gunung Sumbing'), findsNothing);
   });
 
-  testWidgets('Persiapan: tanpa fix akurat, Mulai meminta konfirmasi', (
+  testWidgets('Persiapan: Mulai baru aktif setelah semua butir tercentang', (
     tester,
   ) async {
     final fixes = StreamController<GnssFix>.broadcast();
@@ -161,26 +183,30 @@ void main() {
         PrepareScreen(
           trail: mountains.first.trails.first,
           gnssService: service,
-          packageReady: () async => true,
+          findMap: (_) async => null,
         ),
       ),
     );
-    await tester.pumpAndSettle();
-    expect(find.text('Mencari satelit'), findsOneWidget);
-    expect(find.text('Siap offline'), findsOneWidget);
+    await tester.pump();
+    await tester.pump();
 
-    await tester.tap(find.text('Mulai pendakian'));
-    await tester.pumpAndSettle();
-    expect(find.text('GPS belum akurat'), findsOneWidget);
-    await tester.tap(find.text('Tunggu'));
-    await tester.pumpAndSettle();
+    // Loading GPS tampil, peta jatuh ke online, tombol masih mati.
+    expect(find.text('Mencari satelit…'), findsOneWidget);
+    expect(find.text('Peta online (butuh sinyal)'), findsOneWidget);
+    expect(find.text('Lengkapi daftar periksa (1/4)'), findsOneWidget);
 
     fixes.add(fixAt(0));
-    await tester.pumpAndSettle();
-    expect(find.text('GPS siap'), findsOneWidget);
+    await tester.pump();
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.pump();
+    expect(find.text('Lengkapi daftar periksa (3/4)'), findsOneWidget);
+
+    await tester.tap(find.byType(Checkbox).last);
+    await tester.pump();
+    expect(find.text('Mulai pendakian'), findsOneWidget);
   });
 
-  testWidgets('Navigasi: rekaman mulai otomatis, Akhiri membuka Ringkasan', (
+  testWidgets('Navigasi: rekaman mulai otomatis, Akhiri lewat sheet merah', (
     tester,
   ) async {
     final service = GnssService(mode: GnssSourceMode.replay);
@@ -193,6 +219,7 @@ void main() {
           gnssService: service,
           storage: InMemoryTrackingStorage(),
           manageService: false,
+          findMap: (_) async => null,
         ),
       ),
     );
@@ -203,14 +230,19 @@ void main() {
     expect(find.text('Kompas'), findsOneWidget);
     expect(find.text('Tandai titik'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Akhiri'));
     await tester.tap(find.text('Akhiri'));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.widgetWithText(FilledButton, 'Akhiri'),
-      ),
+    expect(find.text('Akhiri rekaman jalur?'), findsOneWidget);
+    final confirm = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.widgetWithText(FilledButton, 'Akhiri'),
     );
+    expect(
+      tester.widget<FilledButton>(confirm).style!.backgroundColor!.resolve({}),
+      AppColors.danger,
+    );
+    await tester.tap(confirm);
     await tester.pumpAndSettle();
 
     expect(find.byType(SummaryScreen), findsOneWidget);
@@ -264,5 +296,6 @@ void main() {
     await tester.tap(find.text('Foto'));
     await tester.pumpAndSettle();
     expect(find.text('Atribusi foto'), findsOneWidget);
+    expect(find.byType(BottomSheet), findsOneWidget);
   });
 }

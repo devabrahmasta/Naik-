@@ -1,7 +1,10 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../../core/simulation/simulation.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/confirm_sheet.dart';
+import '../explore/explore_screen.dart';
 import '../gnss/gnss_status_screen.dart';
 import '../onboarding/location_permission_screen.dart';
 import '../waypoint/waypoint_list_screen.dart';
@@ -37,6 +40,11 @@ class SettingsScreen extends StatelessWidget {
                 onTap: () => _push(context, const GnssStatusScreen()),
               ),
               _Item(
+                icon: Icons.download_outlined,
+                title: 'Paket offline',
+                onTap: () => _push(context, const DownloadsScreen()),
+              ),
+              _Item(
                 icon: Icons.bookmark_border_rounded,
                 title: 'Titik tersimpan',
                 onTap: () {
@@ -52,6 +60,28 @@ class SettingsScreen extends StatelessWidget {
                 icon: Icons.straighten_rounded,
                 title: 'Satuan',
                 value: 'Metrik',
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const _GroupTitle('Pengujian'),
+          _Group(
+            children: [
+              ValueListenableBuilder<bool>(
+                valueListenable: simulationMode,
+                builder: (context, on, _) => SwitchListTile(
+                  secondary: const Icon(
+                    Icons.route_outlined,
+                    color: AppColors.primaryText,
+                  ),
+                  title: const Text('Mode simulasi', style: AppTypography.body),
+                  subtitle: const Text(
+                    'GPS buatan berjalan di jalur lalu menyimpang, untuk mencoba navigasi di rumah.',
+                    style: AppTypography.caption,
+                  ),
+                  value: on,
+                  onChanged: (v) => simulationMode.value = v,
+                ),
               ),
             ],
           ),
@@ -73,26 +103,14 @@ class SettingsScreen extends StatelessWidget {
                 icon: Icons.photo_outlined,
                 title: 'Foto',
                 value: 'Wikimedia Commons',
-                onTap: () => showDialog<void>(
-                  context: context,
-                  builder: (c) => AlertDialog(
-                    title: const Text('Atribusi foto'),
-                    content: const Text(
-                      'Foto dari Wikimedia Commons, lisensi CC BY-SA 4.0:\n'
-                      '• Win.ther story (Merbabu)\n'
-                      '• Eonk e (Sabana Merbabu)\n'
-                      '• Satriakresnomukti (Suwanting)\n'
-                      '• Hanivpranawa (Merbabu)\n'
-                      '• 69farhan_ (Sumbing)\n'
-                      '• Apri DAV (Sindoro)',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(c),
-                        child: const Text('Tutup'),
-                      ),
-                    ],
-                  ),
+                onTap: () => showInfoSheet(
+                  context,
+                  icon: Icons.photo_outlined,
+                  title: 'Atribusi foto',
+                  message:
+                      'Foto dari Wikimedia Commons, lisensi CC BY-SA 4.0: '
+                      'Win.ther story, Eonk e, Satriakresnomukti, Hanivpranawa, '
+                      '69farhan_, dan Apri DAV.',
                 ),
               ),
               const _Item(

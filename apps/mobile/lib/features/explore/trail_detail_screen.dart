@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/confirm_sheet.dart';
 import '../../core/widgets/hike_widgets.dart';
 import '../map/package_download_screen.dart';
 import '../navigation/prepare_screen.dart';
@@ -22,15 +23,28 @@ class TrailDetailScreen extends StatelessWidget {
         children: [
           Expanded(
             child: PillButton(
-              label: 'Unduh paket · ${trail.package.estimatedSizeLabel}',
+              label: 'Paket offline',
               icon: Icons.download_rounded,
               style: PillStyle.tonal,
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      PackageDownloadScreen(manifest: trail.package),
-                ),
-              ),
+              onPressed: () {
+                if (!trail.packageAvailable) {
+                  showInfoSheet(
+                    context,
+                    icon: Icons.cloud_off_rounded,
+                    title: 'Paket belum tersedia',
+                    message:
+                        'Paket offline ${trail.name} belum diunggah tim. Selama '
+                        'ada sinyal, layar navigasi memakai peta online.',
+                  );
+                  return;
+                }
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        PackageDownloadScreen(manifest: trail.package),
+                  ),
+                );
+              },
             ),
           ),
           const SizedBox(width: 12),

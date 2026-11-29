@@ -187,6 +187,14 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
                   tileProvider: _mapPackage!.provider,
                   minNativeZoom: 12,
                   maxNativeZoom: 16,
+                )
+              else
+                // Cadangan bila paket offline belum ada: tile OSM dimuat
+                // hanya saat dilihat (tanpa unduh massal, sesuai kebijakan OSM).
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.hikenav.hikenav_mobile',
+                  maxNativeZoom: 16,
                 ),
               if (route.isNotEmpty)
                 PolylineLayer(
@@ -245,28 +253,21 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
           if (_mapPackage == null)
             Positioned(
               left: 16,
-              right: 16,
-              top: 170,
+              top: MediaQuery.paddingOf(context).top + 72,
               child: Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(999),
                   boxShadow: AppShadows.card,
                 ),
-                child: const Column(
+                child: const Row(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Peta area belum tersedia',
-                      style: AppTypography.headline,
-                    ),
-                    SizedBox(height: 6),
-                    Text(
-                      'Gunakan paket MBTiles offline atau unduh area terlebih dahulu.',
-                      style: AppTypography.body,
-                    ),
+                    Icon(Icons.wifi_rounded, size: 16, color: AppColors.ink2),
+                    SizedBox(width: 6),
+                    Text('Peta online · butuh sinyal',
+                        style: AppTypography.caption),
                   ],
                 ),
               ),

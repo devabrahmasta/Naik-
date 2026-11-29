@@ -59,7 +59,7 @@ void main() {
     await tester.pumpWidget(wrapScreen(service));
     await tester.pumpAndSettle();
 
-    expect(find.text('Peta area belum tersedia'), findsOneWidget);
+    expect(find.text('Peta online · butuh sinyal'), findsOneWidget);
     expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
   });
 

@@ -1,19 +1,51 @@
 import 'package:flutter/material.dart';
 import 'package:geo_core/geo_core.dart';
 
+import '../../core/database/sqlite_app_database.dart';
 import '../../core/theme/app_theme.dart';
 import '../map/map_screen.dart';
 import '../waypoint/mark_waypoint_button.dart';
 import '../waypoint/waypoint_list_screen.dart';
+import '../waypoint/waypoint_store.dart';
+import 'export_screen.dart';
+import 'fix_log_recorder.dart';
 import 'gpx_import.dart';
 
-/// Tombol bagian Deva di layar peta: impor GPX, daftar titik, dan
-/// pil "Tandai titik". Cukup ditaruh sebagai anak di Stack layar peta.
-class MapActions extends StatelessWidget {
+/// Tombol bagian Deva di layar peta: impor GPX, daftar titik, log & ekspor,
+/// dan pil "Tandai titik". Selama tampil, setiap fix dicatat ke SQLite (US-10).
+class MapActions extends StatefulWidget {
   final FixGating gating;
   final Stream<GnssFix> fixes;
+  final bool recordLog; // false hanya di tes
 
-  const MapActions({super.key, required this.gating, required this.fixes});
+  const MapActions({
+    super.key,
+    required this.gating,
+    required this.fixes,
+    this.recordLog = true,
+  });
+
+  @override
+  State<MapActions> createState() => _MapActionsState();
+}
+
+class _MapActionsState extends State<MapActions> {
+  final FixLogRecorder _recorder = FixLogRecorder(appDatabase);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.recordLog) {
+      _recorder.start(widget.fixes);
+      waypointStore.load();
+    }
+  }
+
+  @override
+  void dispose() {
+    _recorder.stop();
+    super.dispose();
+  }
 
   void _openRoute(BuildContext context, List<GeoPoint> points) {
     // Buka ulang layar peta dengan rute dari GPX.
@@ -46,8 +78,16 @@ class MapActions extends StatelessWidget {
                 icon: Icons.list_alt_rounded,
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => WaypointListScreen(fixes: fixes),
+                    builder: (_) => WaypointListScreen(fixes: widget.fixes),
                   ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              _RoundButton(
+                tooltip: 'Log & ekspor',
+                icon: Icons.save_alt_rounded,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const ExportScreen()),
                 ),
               ),
             ],
@@ -57,7 +97,7 @@ class MapActions extends StatelessWidget {
           left: 16,
           right: 76, // sisakan tempat tombol pusatkan posisi
           bottom: 96, // di atas kotak koordinat
-          child: MarkWaypointButton(gating: gating),
+          child: MarkWaypointButton(gating: widget.gating),
         ),
       ],
     );

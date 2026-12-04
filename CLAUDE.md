@@ -16,9 +16,9 @@ hikenav/
 │       │   ├── core/            # Database (SQLite), notifikasi/getar, platform channel
 │       │   └── features/        # Fitur per modul UI
 │       │       ├── gnss/        # US-01 Status satelit & skyplot
-│       │       ├── map/         # US-02, US-03 Peta offline MBTiles & unduh area
-│       │       ├── tracking/    # US-04 Perekaman jejak
-│       │       ├── route/       # US-05, US-06 Impor GPX & deteksi keluar jalur
+│       │       ├── map/         # US-02, US-03 Peta offline MBTiles & unduh paket statis
+│       │       ├── tracking/    # US-04, US-12, US-13 Perekaman jejak, ringkasan, riwayat & pin foto (P1)
+│       │       ├── route/       # US-05, US-06 Impor GPX, katalog gunung lokal, & deteksi keluar jalur
 │       │       ├── waypoint/    # US-07 Penandaan titik/pos
 │       │       ├── elevation/   # US-08 Profil elevasi SRTM & Tobler ETA
 │       │       └── onboarding/  # US-09 Edukasi & permintaan izin lokasi
@@ -59,6 +59,11 @@ Untuk memastikan kode modular, mudah diuji, dan tidak kusut, patuhi aturan keter
    * Peran Kotlin: membaca sensor hardware (`LocationManager`, `GnssStatus`, `SensorManager`) dan menjaga proses tetap hidup dengan Android *Foreground Service*.
 3. **Arah ketergantungan UI:**
    * `features (UI) -> core (database, platform) -> geo_core`.
+4. **Kontrak Sumber Data Jalur Pendakian (GPX-Only) & Paket Offline:**
+   * **Satu-satunya sumber data rute/jalur pendakian** yang diterima aplikasi adalah **berkas `.gpx` dari luar** (impor berkas GPX lokal lewat `pickGpxFile` / `parseGpx`, atau hasil ekspor GPX dari rekaman GNSS pengguna sendiri).
+   * **Katalog gunung terbentuk secara lokal:** UI katalog gunung hanya menampilkan gunung yang sudah memiliki minimal satu berkas `.gpx` hasil impor pengguna. Saat mengimpor `.gpx`, pengguna memilih nama gunung yang sudah ada atau mengetik nama gunung baru. Satu gunung dapat menyimpan banyak berkas `.gpx` (untuk pilihan jalur, kelengkapan, atau keterbaruan data).
+   * **Dilarang menambah layanan/API pihak ketiga** (seperti API rute komunitas, katalog jalur eksternal, atau *trail mapping service* pihak ketiga) untuk mencari atau memetakan jalur di dalam aplikasi.
+   * **Paket peta & elevasi tanpa backend:** Paket peta dasar (`.mbtiles`), elevasi SRTM (`.hgt`), dan `catalog.json` statis didistribusikan melalui **GitHub Releases** (unduhan langsung HTTPS tanpa server API dinamis).
 
 ---
 
@@ -66,11 +71,11 @@ Untuk memastikan kode modular, mudah diuji, dan tidak kusut, patuhi aturan keter
 
 Setiap perubahan kode (*Pull Request*) wajib ditinjau/disetujui oleh penjaga folder terkait:
 
-| Anggota | Area Tanggung Jawab Utama | Penjaga Direktori (*Code Owner*) |
-|---|---|---|
-| **Deva** | **US-06** Keluar jalur, **US-05** Muat GPX, **US-07** Waypoint, **US-10** Log CSV & Replay | `packages/geo_core/` |
-| **Lintang** | **US-04** Perekaman & Foreground Service, **US-01** Status GNSS, **US-11** Kompas | `apps/mobile/android/` (Kotlin) & `lib/core/platform/` |
-| **Ariz** | **US-08** Profil Elevasi & Tobler ETA, **US-02** Peta Offline, **US-03** Unduh Area, **US-09** Izin | `apps/mobile/lib/features/*` & `tools/` |
+| Anggota | Lingkungan & Peran | Area Tanggung Jawab Utama | Penjaga Direktori (*Code Owner*) |
+|---|---|---|---|
+| **Deva** | Flutter SDK (UI, Peta, Katalog & Elevasi) | **US-05** Katalog gunung lokal multi-GPX & impor GPX, **US-02/03** Peta offline & wiring paket GitHub Releases, **US-08** UI Profil Elevasi & Tobler ETA, **US-06** UI Keluar jalur, **US-07** Waypoint, **US-10** Log & ekspor | `apps/mobile/lib/features/map/`, `route/`, `elevation/`, `waypoint/`, dan `core/database/` |
+| **Lintang** | Flutter SDK + Android Native (Tracking, GNSS & Ringkasan) | **US-04** Perekaman, Foreground Service & banner hemat baterai (`≤ 15%`), **US-12** Ringkasan & Riwayat, **US-01** Status GNSS, **US-11** Kompas, **US-09** Izin, build APK uji | `apps/mobile/android/` (Kotlin), `lib/core/platform/`, `features/gnss/`, `tracking/`, `onboarding/` |
+| **Ariz** | Dart SDK standalone (tanpa Flutter SDK) | **Geo Core (`packages/geo_core/`)** pure-Dart (gating, proyeksi, cross-track, metadata GPX, SRTM, Tobler, replay CSV), **Data Prep** `.mbtiles` + `.hgt` + `catalog.json` ke GitHub Releases, kurasi `data/`, QA lapangan & dokumentasi | `packages/geo_core/`, `tools/data_prep/`, `data/`, `docs/`, `spec/` |
 
 ---
 

@@ -132,21 +132,21 @@ Angka statistik memakai angka tabular. Teks bisa diperbesar sampai 200% tanpa te
 - Peringatan keluar jalur dibacakan otomatis oleh pembaca layar.
 - Layar Navigasi bisa dipakai dengan tangan basah atau bersarung: pil besar, tidak ada aksi yang hanya lewat gestur.
 
-## 11. Dampak ke PRD (perlu diputuskan)
+## 11. Dampak ke PRD (status keputusan)
 
-Desain v2 menambah hal yang belum ada di `HikeNav_PRD_v0.2.md`:
+Penyelarasan antara desain v2 dan `HikeNav_PRD_v0.2.md`:
 
-1. **Gunung terdekat:** dihitung offline dari posisi GPS dan katalog gunung di ponsel. Belum masuk PRD.
-2. **Kompas dan getar keluar jalur:** disetujui, sudah masuk PRD sebagai US-11 dan tambahan di US-06.
-3. **Rekam cepat:** dibatalkan. Tombol tengah sekarang Jelajah.
-4. **Galeri foto per jalur dan font terbundel:** dibiarkan dulu, dievaluasi saat implementasi apakah ukuran aplikasi dan paket masih wajar.
+1. **Katalog gunung lokal berbasis GPX:** diputuskan bahwa katalog gunung **hanya terbentuk dari berkas `.gpx` yang sudah diimpor pengguna** (bukan katalog bawaan/pihak ketiga). Saat impor GPX, pengguna memilih gunung yang sudah ada atau mengetik nama gunung baru, dan satu gunung bisa menampung banyak file GPX (`US-05`).
+2. **Kompas dan getar keluar jalur:** disetujui, masuk PRD sebagai `US-11` dan tambahan di `US-06`.
+3. **Ringkasan dan Riwayat pendakian:** disetujui masuk PRD sebagai `US-12` (P0).
+4. **Banner hemat baterai:** disetujui masuk PRD di `US-04` dengan ambang `≤ 15%`.
+5. **Galeri pin foto terklaster di peta Riwayat:** disetujui masuk PRD sebagai `US-13` dengan prioritas **P1** (pin foto lokal di titik pengambilan, pin berdekatan terklaster menjadi satu dan dapat di-*expand*).
+6. **Rekam cepat:** dibatalkan. Tombol tengah tetap mengarah ke alur utama.
 
-## 12. Yang belum diputuskan
+## 12. Yang belum diputuskan (implementasi UI)
 
-1. Sumber foto per jalur untuk aplikasi (foto tim atau sumber berlisensi).
-2. Keluarga ikon untuk implementasi (harus satu keluarga garis).
-3. Angka ambang baterai rendah.
-4. Hal-hal di Bagian 11.
+1. Keluarga ikon untuk implementasi (harus satu keluarga garis).
+2. Sumber foto header opsional untuk layar UI statis jika diperlukan (di luar foto milik pengguna pada `US-13`).
 
 ## 13. Catatan implementasi Flutter
 

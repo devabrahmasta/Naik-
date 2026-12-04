@@ -104,24 +104,18 @@ Aturan: tombol kembali selalu memulihkan posisi gulir dan filter. Dari layar Nav
 
 ---
 
-## 5. Celah antara PRD dan UX
+## 5. Celah antara PRD dan UX (Status Keputusan Final)
 
-PRD v0.2 punya mesin GPS, tetapi belum punya **katalog**. Alur "cari gunung, pilih jalur" butuh data yang belum ada di PRD.
+Catatan celah di bawah telah diselesaikan pada pembaruan kontrak di `HikeNav_PRD_v0.2.md` dan `CLAUDE.md`:
 
-| Celah | Kenapa penting | Usulan |
-|---|---|---|
-| Katalog gunung dan jalur | Tanpa ini tidak ada yang bisa dicari | Berkas JSON ikut dalam paket, diisi manual untuk 1 sampai 2 gunung (contoh: Merbabu dengan jalur Selo, Suwanting, Thekelan, Wekas; data tim harus dicek ulang) |
-| Rute referensi per jalur | Deteksi keluar jalur butuh polyline | Satu berkas GPX per jalur, ikut dalam paket |
-| Basecamp dan pos | Dipakai di detail jalur dan arah pulang | Daftar titik di JSON jalur: nama, koordinat, ketinggian |
-| Foto per jalur | Permintaan desain: foto asli, bukan ilustrasi | 1 foto utama dan 2 sampai 3 foto galeri per jalur, ikut dalam paket |
-| Layar ringkasan dan riwayat | Alur selesai belum ada | Tambah ke PRD sebagai US baru, P0 |
-| Tombol Mulai tanpa paket | Pengguna bisa lupa unduh | Mulai tetap bisa, dengan peringatan "peta tidak tersedia, hanya posisi dan jejak" |
-
-### Keputusan data baru (TBD)
-
-1. **Sumber foto asli.** Foto harus legal dan ikut paket offline. Pilihan: foto sendiri dari tim, Wikimedia Commons (cek lisensi dan atribusi tiap foto), atau Unsplash dan Pexels (cek lisensi tiap foto). Foto berukuran besar, jadi kompres ke WebP dan batasi jumlahnya. Belum diverifikasi.
-2. **Siapa yang mengisi data jalur.** Jalur tidak boleh dikarang. Data harus berasal dari rekaman tim sendiri atau sumber yang berlisensi jelas.
-3. **Jumlah gunung untuk MVP.** Usulan: satu gunung, dua sampai tiga jalur.
+| Celah | Keputusan Final di PRD |
+|---|---|
+| Katalog gunung dan jalur | Katalog gunung **dibentuk lokal dari berkas `.gpx` yang diimpor pengguna** (`US-05`). Gunung hanya muncul setelah minimal 1 `.gpx` diimpor; saat impor, pengguna memilih gunung yang ada atau membuat nama gunung baru; 1 gunung dapat memiliki banyak file `.gpx`. Tidak ada katalog bawaan maupun layanan pihak ketiga. |
+| Rute referensi per jalur | Satu-satunya sumber rute referensi adalah berkas `.gpx` dari luar (`US-05`, keputusan `D2`). |
+| Unduh paket area (`.mbtiles` + `.hgt`) | Paket peta & elevasi diunduh pengguna lewat tautan HTTPS langsung dari **GitHub Releases** tanpa backend dinamis (`US-03`, `D1`, `D3`). |
+| Layar ringkasan dan riwayat | Masuk ke PRD sebagai `US-12` (P0). |
+| Banner hemat baterai | Masuk ke `US-04` dengan ambang daya `≤ 15%`. |
+| Galeri foto pendakian | Masuk ke PRD sebagai `US-13` (P1): pin foto lokal pada peta Riwayat, pin yang berdekatan terklaster dan dapat di-*expand*. |
 
 ---
 

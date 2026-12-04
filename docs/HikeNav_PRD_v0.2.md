@@ -1,9 +1,9 @@
 # PRD HikeNav (nama kerja)
 **Navigasi pendakian offline untuk Android, berbasis GNSS**
 
-**Versi:** 0.2 (Draft) | **Tanggal:** 2026-11-20 | **Platform:** Android, Flutter + modul Kotlin | **Backend:** tidak ada
-**Status semua fitur:** ⬜ Planned (belum ada kode). `v0.1` tetap sebagai arsip dan tidak diubah.
-**Dasar angka:** *Usulan* = ditetapkan tim, belum terukur. *TBD* = belum ada dasar, diputuskan tim.
+**Versi:** 0.2 (Diperbarui dengan Keputusan Kontrak Final) | **Tanggal:** 2026-12-04 | **Platform:** Android, Flutter + modul Kotlin | **Backend:** tidak ada (hanya *static file hosting* HTTPS untuk unduhan paket peta & elevasi)
+**Status:** Implementasi berjalan. `v0.1` tetap sebagai arsip dan tidak diubah.
+**Dasar angka:** *Usulan* = ditetapkan tim, menunggu kalibrasi dari log lapangan nyata.
 
 ---
 
@@ -42,16 +42,20 @@
 - Di luar area terunduh: tampil posisi dan koordinat di kanvas kosong; tidak memuat dari internet.
 
 **US-03 Unduh area (P0).** *Sebagai pendaki, saya ingin mengunduh peta dan elevasi satu area sebelum berangkat.*
-- Pilih area, unduh, tersimpan lokal. Penyimpanan penuh: pesan jelas, unduhan tidak dimulai.
+- Pilih area, unduh paket statis (`.mbtiles` dan `.hgt`) lewat tautan HTTPS langsung dari **GitHub Releases**, tersimpan lokal. Penyimpanan penuh: pesan jelas, unduhan tidak dimulai.
 - P1: estimasi ukuran sebelum unduh dan unduhan dapat dilanjutkan.
 
 **US-04 Rekam jalur (P0).** *Sebagai pendaki, saya ingin merekam jalur saya.*
 - Jalan terus saat layar mati lewat *foreground service* dengan notifikasi permanen (K4).
 - Fix yang gagal gating tidak dihitung ke jarak tetapi tetap tercatat di log.
 - Aplikasi dimatikan sistem: data terekam tidak hilang.
+- Saat daya baterai perangkat rendah (`≤ 15%`), tampilkan banner pengingat hemat baterai secara non-intrusif tanpa mengganggu atau menghentikan perekaman.
 
-**US-05 Muat rute referensi (P0).** *Sebagai pendaki, saya ingin memuat jalur yang harus diikuti.*
-- Impor berkas GPX lokal. Berkas rusak atau kosong: pesan galat, tidak crash.
+**US-05 Muat rute referensi & Katalog Gunung Lokal (P0).** *Sebagai pendaki, saya ingin memuat dan mengelompokkan berkas GPX jalur pendakian dari luar secara lokal.*
+- Impor berkas `.gpx` lokal dari penyimpanan perangkat. Berkas rusak atau kosong: pesan galat, tidak crash.
+- Saat mengimpor berkas `.gpx`, pengguna dapat memilih nama gunung yang sudah ada atau mengetik nama gunung baru.
+- UI katalog gunung hanya menampilkan gunung yang sudah memiliki minimal satu berkas `.gpx` hasil impor pengguna (tidak ada katalog jalur bawaan atau dari layanan pihak ketiga).
+- Satu gunung dapat menampung lebih dari satu berkas `.gpx` sehingga pengguna dapat memilih jalur, membandingkan kelengkapan titik/elevasi, atau memilih versi berkas yang lebih baru.
 
 **US-06 Peringatan keluar jalur (P0).** *Sebagai pendaki, saya ingin diperingatkan saat menyimpang agar segera kembali.*
 - Aturan keputusan ada di Bagian 4 (logika L3).
@@ -83,11 +87,21 @@
 - Ponsel tanpa magnetometer: kompas disembunyikan, arah ke jalur tetap tampil sebagai teks bearing.
 - Akurasi sensor rendah: tampil ajakan kalibrasi (gerakan angka 8).
 
-**Prioritas P1:** koordinat UTM, penghalusan Kalman, HDOP/GDOP hitung sendiri dari data satelit, koreksi geoid untuk tinggi GNSS. **P2:** penyederhanaan jejak (RDP) untuk tampilan.
+**US-12 Ringkasan dan Riwayat Pendakian (P0).** *Sebagai pendaki, saya ingin melihat ringkasan setelah selesai mendaki dan membuka kembali riwayat pendakian lama secara offline.*
+- Setelah pendakian diakhiri, tampil layar Ringkasan: jarak tempuh, durasi bergerak dan total, total naik dan turun, peta jejak aktual, profil elevasi (jika SRTM tersedia), daftar waypoint, serta tombol ekspor GPX dan CSV.
+- Daftar Riwayat menyimpan sesi pendakian yang selesai secara lokal di perangkat agar pengguna dapat membuka ulang ringkasan dan peta jejak kapan saja tanpa internet.
+
+**US-13 Galeri Pin Foto Terklaster di Peta Riwayat (P1).** *Sebagai pendaki, saya ingin melihat foto-foto yang saya ambil selama pendakian langsung pada titiknya di peta riwayat.*
+- Pada layar Riwayat pendakian, peta jalur yang telah dilewati menampilkan pin-pin foto sesuai koordinat lokasi pengambilannya (disimpan lokal di perangkat, tetap offline).
+- Mengetuk pin foto memunculkan pratinjau foto yang diambil di titik tersebut.
+- Jika terdapat lebih dari satu foto pada titik yang berdekatan, pin foto otomatis terkumpul menjadi satu (*marker clustering*) dengan indikator jumlah foto dan dapat di-*expand* (membuka daftar foto di klaster tersebut atau memecah pin).
+
+**Prioritas P1:** koordinat UTM, penghalusan Kalman, HDOP/GDOP hitung sendiri dari data satelit, koreksi geoid untuk tinggi GNSS, serta US-13 (galeri pin foto terklaster di peta riwayat). **P2:** penyederhanaan jejak (RDP) untuk tampilan.
 
 ### Non-Goals
 - Komunikasi darurat, SOS, atau pelacakan oleh pihak lain.
 - iOS dan web; akun pengguna, komunitas, dan *backend*.
+- Integrasi layanan, API, atau *service* pihak ketiga untuk memetakan atau mengambil katalog jalur pendakian (satu-satunya sumber rute pendakian adalah berkas `.gpx` dari luar).
 - Navigasi belokan demi belokan di jalur setapak.
 - Barometer, *dead reckoning*, dan pengukuran GNSS mentah (`GnssMeasurement`).
 - Peta seluruh Pulau Jawa; cakupan awal satu area uji.
@@ -198,8 +212,8 @@ Algoritma inti ditulis sendiri; pustaka dipakai untuk render peta, SQLite, notif
 | Integrasi | Catatan |
 |---|---|
 | Android `LocationManager` dan `GnssStatus` | Offline; butuh izin lokasi. Perilaku bisa berbeda antar chipset dan versi Android |
-| Sumber peta offline | **TBD, rekomendasi raster MBTiles (D1).** Server tile OSM publik tidak boleh dipakai untuk unduhan massal |
-| Sumber tile SRTM | **TBD, rekomendasi AWS Terrain Tiles lewat laptop (D3)** |
+| Sumber peta offline | **Keputusan final (D1):** Raster MBTiles (`flutter_map_mbtiles`), diunduh dari **GitHub Releases** (HTTPS). Server tile OSM publik tidak boleh dipakai untuk unduhan massal |
+| Sumber tile SRTM | **Keputusan final (D3):** AWS Terrain Tiles (format Skadi) diolah via `tools/data_prep`, diunduh bersama paket statis dari **GitHub Releases** |
 | Notifikasi lokal | Offline; Android 13 ke atas butuh izin notifikasi |
 | Sensor magnetometer dan getar | Offline; untuk kompas (US-11) dan pola getar keluar jalur (US-06). Tidak semua ponsel punya magnetometer |
 
@@ -219,25 +233,23 @@ Algoritma inti ditulis sendiri; pustaka dipakai untuk render peta, SQLite, notif
 
 ## 5. Risks & Roadmap
 
-### Pembagian Kerja
+### Pembagian Kerja (Diperbarui sesuai Lingkungan Tim)
 
-Dibagi per fitur dengan beban sama rata. Bobot 1 sampai 5 adalah perkiraan tim (Usulan), bukan hasil ukur. Tiap orang mendapat tepat satu fitur berat. Setup repo, `CLAUDE.md`, dan CI di minggu 0 dikerjakan bertiga.
+Tim berjumlah 3 orang: **Deva** dan **Lintang** memiliki Flutter SDK untuk pengembangan & debugging Android, sedangkan **Ariz** bekerja menggunakan **Dart SDK standalone** (tanpa Flutter SDK). Pembagian lengkap dan urutan build modul mengacu ke `spec/SPEC-team-v1.md` dan `spec/capability-map.md`.
 
-| Orang | Fitur berat | Fitur lain | Total bobot |
-|---|---|---|---|
-| **Deva** | US-06 Keluar jalur (5) | US-05 Muat GPX (1), US-07 Waypoint (2), US-10 Log dan ekspor (2) | 10 |
-| **Lintang** | US-04 Rekam jalur (5) | US-01 Status GNSS (3), US-11 Kompas (2) | 10 |
-| **Ariz** | US-08 Elevasi dan ETA (4) | US-02 Peta offline (3), US-03 Unduh area (3), US-09 Izin (1) | 11 |
+| Orang | Lingkungan | Fitur & Tanggung Jawab Utama |
+|---|---|---|
+| **Deva** | Flutter SDK + Android | `US-05` Katalog gunung lokal multi-GPX & impor GPX, `US-02`/`US-03` Peta offline & wiring paket GitHub Releases, `US-08` UI Profil Elevasi & Tobler ETA, serta UI `US-06`, `US-07`, `US-10` |
+| **Lintang** | Flutter SDK + Android | `US-04` Perekaman layar mati & banner baterai (`≤ 15%`), `US-12` Ringkasan & Riwayat, `US-01` Status GNSS, `US-11` Kompas, `US-09` Izin, native Kotlin, & build APK rilis |
+| **Ariz** | Dart SDK standalone (tanpa Flutter SDK) | `packages/geo_core` pure-Dart (algoritma spasial, metadata GPX, kalibrasi `D5` & replay CSV via `dart test`), `tools/data_prep` (`.mbtiles` + `.hgt` + `catalog.json` ke GitHub Releases), kurasi `data/`, QA lapangan APK & dokumentasi |
 
-Bobot per fitur: US-04 = 5, US-06 = 5, US-08 = 4, US-01 = 3, US-02 = 3, US-03 = 3, US-07 = 2, US-10 = 2, US-11 = 2, US-05 = 1, US-09 = 1 (total 31).
-
-**Penjaga folder** (mereview setiap perubahan di folder itu, siapa pun boleh mengubah):
+**Penjaga folder** (mereview setiap perubahan di folder itu, siapa pun boleh mengubah sesuai batas SDK masing-masing):
 
 | Folder | Penjaga |
 |---|---|
-| `packages/geo_core` | Deva |
-| `apps/mobile/android` (Kotlin) | Lintang |
-| `apps/mobile/lib/features/*`, `tools/` | Ariz |
+| `apps/mobile/lib/features/map/`, `route/`, `elevation/`, `waypoint/`, `core/database/` | Deva |
+| `apps/mobile/android/` (Kotlin), `lib/core/platform/`, `features/gnss/`, `tracking/`, `onboarding/` | Lintang |
+| `packages/geo_core/`, `tools/data_prep/`, `data/`, `docs/`, `spec/` | Ariz |
 
 **Ketergantungan dan cara menghindari tunggu-tungguan:**
 - Lintang menyediakan aliran data fix lebih dulu, versi palsu yang memutar ulang log CSV, karena semua fitur memakainya.
@@ -249,8 +261,8 @@ Bobot per fitur: US-04 = 5, US-06 = 5, US-08 = 4, US-01 = 3, US-02 = 3, US-03 = 
 
 | Fase | Isi |
 |---|---|
-| **MVP** | US-01 sampai US-11 |
-| **v1.1** | UTM, Kalman, HDOP/GDOP, koreksi geoid, estimasi ukuran dan *resume* unduhan, kalibrasi ETA, *resume* rekaman |
+| **MVP** | US-01 sampai US-12 |
+| **v1.1** | US-13 (galeri pin foto terklaster), UTM, Kalman, HDOP/GDOP, koreksi geoid, estimasi ukuran dan *resume* unduhan, kalibrasi ETA, *resume* rekaman |
 | **v2.0** | RDP untuk tampilan |
 
 Urutan kerja MVP: (1) pembaca GNSS via platform channel, (2) Geo Core dengan uji unit dan *replay*, (3) peta offline satu area, (4) perekaman layar mati, (5) layar-layar lainnya.
@@ -265,9 +277,9 @@ Urutan kerja MVP: (1) pembaca GNSS via platform channel, (2) Geo Core dengan uji
 | OS menghentikan foreground service (penghemat baterai vendor) | Rekaman putus | Uji di ≥ 2 merek; arahkan pengguna mengecualikan optimasi baterai |
 | Cakupan melebar | MVP tidak rampung | P1/P2 hanya setelah MVP selesai |
 
-### Keputusan Terbuka dan Perbandingan Opsi
+### Keputusan Arsitektur & Kontrak Tim
 
-Rekomendasi di bawah adalah usulan; tim yang memutuskan. Tanda: ✔ = dicek advisor lewat web, ? = belum dicek, tolong cek sendiri sebelum dipakai di laporan.
+Seluruh keputusan utama `D1` sampai `D6` di bawah ini sudah ditetapkan tim (tanda ✔/? adalah catatan verifikasi referensi awal).
 
 **D1. Sumber peta offline**
 
@@ -277,7 +289,7 @@ Rekomendasi di bawah adalah usulan; tim yang memutuskan. Tanda: ✔ = dicek advi
 | **b. Vektor PMTiles** (`maplibre_gl`) | Berkas kecil (beberapa MB) ?; PMTiles jalan di Android ✔ | Pakai *platform view* native; gaya JSON, font, dan ikon juga harus offline; lebih sulit di-debug | Sedang |
 | **c. Vektor Mapsforge** (`mapsforge_flutter`) | Berkas siap pakai (OpenAndroMaps) dan ringkas ? | Komunitas kecil; rendering lebih lambat ?; syarat lisensi sumber belum dicek | Kurang |
 
-**Rekomendasi: a.** Bagian yang bisa rusak paling sedikit, sisa waktu dipakai untuk fitur GPS. Cara membuat: QGIS (data OSM) lalu ekspor XYZ tiles ke MBTiles untuk satu area, zoom 12 sampai 16 ?. Jangan unduh massal dari server tile OSM (dilarang kebijakan mereka ?), dan cantumkan atribusi OpenStreetMap contributors.
+**Keputusan tim: a (Raster MBTiles + GitHub Releases).** Tile peta dibuat dari data OSM via QGIS (zoom 12–16), lalu file `.mbtiles` ditaruh di **GitHub Releases** agar pengguna cukup menekan tombol unduh dari aplikasi tanpa perlu backend. Jangan unduh massal dari server tile OSM, dan wajib cantumkan atribusi OpenStreetMap contributors.
 
 **D2. Sumber rute referensi**
 
@@ -287,7 +299,7 @@ Rekomendasi di bawah adalah usulan; tim yang memutuskan. Tanda: ✔ = dicek advi
 | **b. Jalur dari data OSM** | Tidak perlu cari GPX | Jalur setapak di Indonesia sering belum lengkap atau terputus ?; perlu olah data |
 | **c. Gambar manual di peta** | Tidak butuh file | Perlu UI tambahan; hasil kurang akurat |
 
-**Rekomendasi: a.** Jalur OSM bisa menyusul lewat skrip di `tools/data_prep` yang mengekspor ke GPX, sehingga aplikasi tetap hanya membaca GPX.
+**Keputusan tim: a (GPX-Only).** Satu-satunya sumber data jalur pendakian di aplikasi adalah berkas `.gpx` dari luar (diimpor oleh pengguna). Tidak ada integrasi layanan/API pihak ketiga untuk memetakan atau mengambil data jalur.
 
 **D3. Sumber data elevasi SRTM**
 
@@ -297,7 +309,7 @@ Rekomendasi di bawah adalah usulan; tim yang memutuskan. Tanda: ✔ = dicek advi
 | **b. AWS Terrain Tiles (format skadi)** | Bisa diunduh tanpa akun ✔; sumber utamanya SRTM 30 m | Wajib atribusi; teks lisensi lengkap belum dibaca |
 | **c. Siapkan di laptop, salin ke HP** | Aplikasi tidak butuh internet atau login sama sekali | Ini cara pemindahan, bukan sumber; bukan fitur untuk pengguna akhir |
 
-**Rekomendasi: b + c.** Unduh dari AWS tanpa login, potong sesuai area di `data_prep`, salin ke HP. Sebut sumbernya SRTM di laporan.
+**Keputusan tim: b + distribusi GitHub Releases.** File `.hgt` SRTM 1″ diambil dari AWS Terrain Tiles tanpa login, disiapkan lewat `tools/data_prep`, lalu dibundel ke **GitHub Releases** agar pengguna tinggal klik unduh di aplikasi. Sebut sumbernya SRTM di layar Tentang dan laporan.
 
 **D4. Versi Android minimum (minSdk)**
 
@@ -336,4 +348,4 @@ Semua tetap *Usulan*; disetel ulang lewat *replay* log nyata. Akibatnya K1 menja
 | **Melos** | Skrip lintas paket; versi 7 berjalan di atas pub workspace ✔ | Alat tambahan yang belum perlu untuk 2 paket |
 | **Path dependency biasa** | Paling sederhana | Lockfile terpisah per paket |
 
-**Rekomendasi: pub workspace tanpa Melos.**
+**Keputusan tim: pub workspace tanpa Melos.** Mengikuti implementasi workspace saat ini.

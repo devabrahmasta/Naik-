@@ -7,7 +7,7 @@ import 'package:geo_core/geo_core.dart';
 import '../../core/simulation/simulation.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/hike_widgets.dart';
-import '../explore/catalog.dart';
+import '../route/catalog.dart';
 import '../gnss/gnss_service.dart';
 import 'navigation_screen.dart';
 
@@ -76,6 +76,7 @@ class _PrepareScreenState extends State<PrepareScreen> {
       MaterialPageRoute<void>(
         builder: (_) => NavigationScreen(
           routeName: '${widget.trail.mountainName} via ${widget.trail.name}',
+          routePoints: widget.trail.points, // garis rute dari GPX (US-05)
           trail: widget.trail,
         ),
       ),
@@ -87,7 +88,7 @@ class _PrepareScreenState extends State<PrepareScreen> {
     final fix = _fix;
     final ready = _doneCount == 4;
     return PhotoHeaderPage(
-      photo: widget.trail.photo,
+      photo: '', // gunung hasil impor GPX tidak punya foto
       bottom: SizedBox(
         width: double.infinity,
         child: PillButton(
@@ -102,7 +103,7 @@ class _PrepareScreenState extends State<PrepareScreen> {
         const Text('Siap mendaki?', style: AppTypography.title),
         const SizedBox(height: 4),
         Text(
-          '${widget.trail.name} · Gunung ${widget.trail.mountainName}',
+          '${widget.trail.name} · ${widget.trail.mountainName}',
           style: AppTypography.caption,
         ),
         const SizedBox(height: 20),

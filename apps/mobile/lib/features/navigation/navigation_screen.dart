@@ -11,7 +11,7 @@ import '../../core/platform/gnss_channel.dart';
 import '../../core/simulation/simulation.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/confirm_sheet.dart';
-import '../explore/catalog.dart';
+import '../route/catalog.dart';
 import '../gnss/gnss_service.dart';
 import '../gnss/widgets/compass_widget.dart';
 import '../history/summary_screen.dart';
@@ -94,13 +94,11 @@ class _NavigationScreenState extends State<NavigationScreen> {
   void initState() {
     super.initState();
     _simulating = simulationMode.value && widget.gnssService == null;
-    // Di mode simulasi, jalur katalog diberi garis buatan supaya banner
-    // keluar jalur bisa dicoba. Di luar simulasi hanya GPX asli yang dipakai.
+    // Rute selalu dari GPX (PRD: GPX-only). Di mode simulasi, posisi buatan
+    // berjalan menyusuri rute GPX ini lalu menyimpang.
     _route = widget.routePoints.isNotEmpty
         ? widget.routePoints
-        : (_simulating && widget.trail != null
-              ? widget.trail!.simulatedRoute
-              : const []);
+        : (widget.trail?.points ?? const []);
     _ownsService = widget.gnssService == null;
     _service =
         widget.gnssService ??
@@ -180,20 +178,24 @@ class _NavigationScreenState extends State<NavigationScreen> {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
-  void _importGpx() {
-    pickGpxFile(context, (points) {
-      // Buka ulang navigasi dengan rute GPX. Rekaman yang sedang berjalan
-      // ditawarkan untuk dilanjutkan oleh sheet rekaman.
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => NavigationScreen(
-            routeName: widget.routeName,
-            routePoints: points,
-            trail: widget.trail,
-          ),
+  Future<void> _importGpx() async {
+    // GPX baru juga masuk katalog gunung (PRD US-05), lalu navigasi dibuka
+    // ulang dengan rute itu. Rekaman yang sedang berjalan ditawarkan untuk
+    // dilanjutkan oleh sheet rekaman.
+    final trail = await importGpxToCatalog(
+      context,
+      mountainName: widget.trail?.mountainName,
+    );
+    if (trail == null || !mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => NavigationScreen(
+          routeName: '${trail.mountainName} via ${trail.name}',
+          routePoints: trail.points,
+          trail: trail,
         ),
-      );
-    });
+      ),
+    );
   }
 
   @override

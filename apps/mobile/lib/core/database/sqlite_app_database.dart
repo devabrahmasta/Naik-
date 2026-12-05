@@ -3,10 +3,12 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import 'app_database.dart';
+import 'route_database.dart';
 
 /// Isi nyata [AppDatabase]: SQLite di perangkat (PRD: data hanya di HP).
-/// Tabel `waypoints` (US-07) dan `fix_log` (US-10, kolom sama dengan CSV).
-class SqliteAppDatabase implements AppDatabase {
+/// Tabel `waypoints` (US-07), `fix_log` (US-10, kolom sama dengan CSV),
+/// serta `mountains` dan `routes` untuk katalog gunung lokal (US-05).
+class SqliteAppDatabase implements AppDatabase, RouteDatabase {
   final DatabaseFactory? _factory;
   final String _fileName;
   Future<Database>? _opening;
@@ -28,7 +30,13 @@ class SqliteAppDatabase implements AppDatabase {
     return factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 1,
+        // Versi 2 menambah tabel katalog gunung (US-05).
+        version: 2,
+        onUpgrade: (db, oldVersion, newVersion) async {
+          // HP yang sudah memakai versi 1: tambah tabel baru saja,
+          // waypoint dan log yang lama tetap ada.
+          if (oldVersion < 2) await _createCatalogTables(db);
+        },
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE waypoints (
@@ -52,9 +60,28 @@ class SqliteAppDatabase implements AppDatabase {
               satellitesVisible INTEGER NOT NULL,
               passed INTEGER NOT NULL
             )''');
+          await _createCatalogTables(db);
         },
       ),
     );
+  }
+
+  /// Satu gunung punya banyak jalur. Nama gunung unik tanpa melihat
+  /// huruf besar/kecil, jadi "Merbabu" dan "merbabu" dianggap sama.
+  static Future<void> _createCatalogTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE mountains (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE COLLATE NOCASE
+      )''');
+    await db.execute('''
+      CREATE TABLE routes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        mountain_id INTEGER NOT NULL REFERENCES mountains(id),
+        name TEXT NOT NULL,
+        gpx TEXT NOT NULL,
+        imported_at INTEGER NOT NULL
+      )''');
   }
 
   @override
@@ -65,6 +92,66 @@ class SqliteAppDatabase implements AppDatabase {
     final opening = _opening;
     _opening = null;
     if (opening != null) await (await opening).close();
+  }
+
+  // ---------- Katalog gunung (US-05) ----------
+
+  @override
+  Future<List<SavedRoute>> loadRoutes() async {
+    final db = await _db();
+    final rows = await db.rawQuery('''
+      SELECT routes.id, routes.name, routes.gpx, routes.imported_at,
+             mountains.name AS mountain
+      FROM routes JOIN mountains ON mountains.id = routes.mountain_id
+      ORDER BY routes.imported_at DESC''');
+    return [
+      for (final r in rows)
+        SavedRoute(
+          id: r['id'] as int,
+          mountainName: r['mountain'] as String,
+          name: r['name'] as String,
+          gpx: r['gpx'] as String,
+          importedAt: DateTime.fromMillisecondsSinceEpoch(
+            r['imported_at'] as int,
+          ),
+        ),
+    ];
+  }
+
+  @override
+  Future<int> insertRoute({
+    required String mountainName,
+    required String name,
+    required String gpx,
+    required DateTime importedAt,
+  }) async {
+    final db = await _db();
+    // Cari gunung dengan nama yang sama; bila belum ada, buat baru.
+    final found = await db.query(
+      'mountains',
+      where: 'name = ?',
+      whereArgs: [mountainName],
+    );
+    final mountainId = found.isNotEmpty
+        ? found.first['id'] as int
+        : await db.insert('mountains', {'name': mountainName});
+    return db.insert('routes', {
+      'mountain_id': mountainId,
+      'name': name,
+      'gpx': gpx,
+      'imported_at': importedAt.millisecondsSinceEpoch,
+    });
+  }
+
+  @override
+  Future<void> deleteRoute(int id) async {
+    final db = await _db();
+    await db.delete('routes', where: 'id = ?', whereArgs: [id]);
+    // Gunung tanpa jalur tidak boleh tampil di katalog (PRD US-05).
+    await db.delete(
+      'mountains',
+      where: 'id NOT IN (SELECT mountain_id FROM routes)',
+    );
   }
 
   // ---------- Waypoint (US-07) ----------

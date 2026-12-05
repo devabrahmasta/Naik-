@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/confirm_sheet.dart';
 import '../../core/widgets/hike_widgets.dart';
+import '../elevation/elevation_screen.dart';
 import '../map/package_download_screen.dart';
 import '../navigation/prepare_screen.dart';
 import '../route/catalog.dart';
@@ -137,6 +138,29 @@ class TrailDetailScreen extends StatelessWidget {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 16),
+        // US-08: profil elevasi SRTM dan estimasi waktu Tobler.
+        Material(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(20),
+          child: ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            leading: const Icon(
+              Icons.show_chart_rounded,
+              color: AppColors.primaryText,
+            ),
+            title: const Text('Profil elevasi & estimasi waktu'),
+            subtitle: const Text('Naik, turun, dan ETA per kilometer'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ElevationScreen(trail: trail),
+              ),
+            ),
+          ),
         ),
         const SizedBox(height: 12),
         Text(

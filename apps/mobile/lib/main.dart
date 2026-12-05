@@ -3,9 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:hikenav_mobile/core/theme/app_theme.dart';
 import 'package:hikenav_mobile/features/gnss/gnss_service.dart';
 import 'package:hikenav_mobile/features/onboarding/location_permission_screen.dart';
+import 'package:hikenav_mobile/features/route/catalog.dart';
 import 'package:hikenav_mobile/features/shell/app_shell.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Katalog gunung lokal (US-05) dimuat dari SQLite; layar ikut diperbarui
+  // begitu selesai, jadi tidak perlu ditunggu di sini.
+  catalog.load();
   runApp(const HikeNavApp());
 }
 

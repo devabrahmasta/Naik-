@@ -38,6 +38,82 @@ void main() {
       expect(res.status, equals(GatingStatus.rejectedAccuracy));
     });
 
+    test('batas A_max 30 m bersifat inklusif', () {
+      final gating = FixGating();
+      final fix = GnssFix(
+        latitude: -7.4532,
+        longitude: 110.4385,
+        altitude: 2800.0,
+        accuracy: 30.0,
+        speed: 1.2,
+        bearing: 45.0,
+        satellitesUsed: 9,
+        timestamp: DateTime(2026, 1, 1),
+      );
+
+      expect(gating.evaluate(fix).isAccepted, isTrue);
+    });
+
+    test('recovery requires five consecutive V_max rejections', () {
+      final gating = FixGating();
+      final origin = DateTime(2026, 1, 1);
+      GnssFix at(double longitude, int second, {double accuracy = 5}) =>
+          GnssFix(
+            latitude: 0,
+            longitude: longitude,
+            altitude: 0,
+            accuracy: accuracy,
+            speed: 1,
+            bearing: 0,
+            satellitesUsed: 8,
+            timestamp: origin.add(Duration(seconds: second)),
+          );
+
+      expect(gating.evaluate(at(0, 0)).isAccepted, isTrue);
+      for (var i = 1; i <= 3; i++) {
+        expect(gating.evaluate(at(i * 0.001, i * 2)).status,
+            GatingStatus.rejectedVelocity);
+      }
+
+      expect(
+        gating.evaluate(at(0.004, 8, accuracy: 31)).status,
+        GatingStatus.rejectedAccuracy,
+      );
+      for (var i = 5; i <= 8; i++) {
+        expect(gating.evaluate(at(i * 0.001, i * 2)).status,
+            GatingStatus.rejectedVelocity);
+      }
+      expect(gating.evaluate(at(0.009, 18)).isAccepted, isTrue);
+      expect(gating.lastAcceptedFix!.longitude, 0.009);
+    });
+
+    test('a valid fix after a velocity rejection resets recovery count', () {
+      final gating = FixGating();
+      final origin = DateTime(2026, 1, 1);
+      GnssFix at(double longitude, int second) => GnssFix(
+            latitude: 0,
+            longitude: longitude,
+            altitude: 0,
+            accuracy: 5,
+            speed: 1,
+            bearing: 0,
+            satellitesUsed: 8,
+            timestamp: origin.add(Duration(seconds: second)),
+          );
+
+      expect(gating.evaluate(at(0, 0)).isAccepted, isTrue);
+      for (var i = 1; i <= 3; i++) {
+        expect(gating.evaluate(at(i * 0.001, i * 2)).status,
+            GatingStatus.rejectedVelocity);
+      }
+      expect(gating.evaluate(at(0.0001, 8)).isAccepted, isTrue);
+      for (var i = 5; i <= 8; i++) {
+        expect(gating.evaluate(at(i * 0.001, i * 2)).status,
+            GatingStatus.rejectedVelocity);
+      }
+      expect(gating.evaluate(at(0.009, 18)).isAccepted, isTrue);
+    });
+
     test('menolak lokasi mock', () {
       final gating = FixGating();
       final fix = GnssFix(

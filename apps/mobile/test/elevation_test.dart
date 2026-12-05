@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geo_core/geo_core.dart';
 import 'package:hikenav_mobile/features/elevation/elevation_screen.dart';
 import 'package:hikenav_mobile/features/elevation/elevation_sources.dart';
+import 'package:hikenav_mobile/features/map/offline_package.dart';
+import 'package:hikenav_mobile/features/map/package_catalog.dart';
 import 'package:hikenav_mobile/features/route/catalog.dart';
 import 'package:hikenav_mobile/main.dart';
 
@@ -110,6 +112,7 @@ void main() {
       view.physicalSize = const Size(400 * 3, 2400 * 3);
       view.devicePixelRatio = 3;
     });
+    tearDown(() => packageCatalog.packages = []);
 
     Future<void> show(
       WidgetTester tester,
@@ -124,18 +127,45 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('SRTM belum ada: pesan, tawaran unduh, profil dari GPX', (
+    testWidgets('belum ada paket: tanpa tawaran unduh, profil dari GPX', (
       tester,
     ) async {
       await show(tester, straightTrail(), null);
-      expect(find.text('Data ketinggian SRTM belum diunduh'), findsOneWidget);
-      expect(find.text('Unduh paket'), findsOneWidget);
+      expect(find.text('Data ketinggian SRTM belum diunduh'), findsNothing);
+      expect(find.text('Unduh paket'), findsNothing);
       expect(find.text('Sumber: ketinggian di berkas GPX'), findsOneWidget);
       expect(find.text('Estimasi waktu (Tobler)'), findsOneWidget);
+    });
 
-      await tester.tap(find.text('Unduh paket'));
-      await tester.pumpAndSettle();
-      expect(find.text('Paket belum tersedia'), findsOneWidget);
+    testWidgets('paket area tersedia: kartu SRTM menawarkan unduh', (
+      tester,
+    ) async {
+      packageCatalog.packages = [
+        AreaPackage(
+          manifest: const OfflinePackageManifest(
+            packageId: 'uji',
+            routeId: 'uji',
+            areaName: 'Area uji',
+            version: 1,
+            estimatedBytes: 1000,
+            files: [
+              OfflinePackageFile(
+                name: 'map.mbtiles',
+                type: 'mbtiles',
+                sizeBytes: 1000,
+                url: 'https://contoh.test/map.mbtiles',
+              ),
+            ],
+          ),
+          west: -180,
+          south: -90,
+          east: 180,
+          north: 90,
+        ),
+      ];
+      await show(tester, straightTrail(), null);
+      expect(find.text('Data ketinggian SRTM belum diunduh'), findsOneWidget);
+      expect(find.text('Unduh paket'), findsOneWidget);
     });
 
     testWidgets('GPX tanpa ketinggian dan tanpa SRTM: profil tidak tampil', (

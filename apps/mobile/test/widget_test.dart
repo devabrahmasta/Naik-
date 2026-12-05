@@ -180,7 +180,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TrailDetailScreen), findsOneWidget);
     expect(find.text('Mulai'), findsOneWidget);
-    expect(find.text('Paket offline'), findsOneWidget);
+    // Belum ada paket untuk area ini: tidak ditawari unduhan.
+    expect(find.text('Paket offline'), findsNothing);
+    expect(
+      find.textContaining('Peta offline untuk area ini belum tersedia'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Jelajah: pencarian menyaring gunung', (tester) async {

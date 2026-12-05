@@ -150,9 +150,13 @@ class _ElevationScreenState extends State<ElevationScreen> {
               Text(widget.trail.name, style: AppTypography.title),
               Text(widget.trail.mountainName, style: AppTypography.caption),
               const SizedBox(height: 16),
-              if (!result.fromSrtm) ...[
+              // Kartu SRTM hanya muncul bila ada yang bisa dilakukan:
+              // paket untuk area ini tersedia, atau profil kosong sama sekali.
+              if (!result.fromSrtm &&
+                  (widget.trail.packageAvailable || profile == null)) ...[
                 _NoSrtmCard(
                   usingGpx: profile != null,
+                  canDownload: widget.trail.packageAvailable,
                   onDownload: _offerDownload,
                 ),
                 const SizedBox(height: 16),
@@ -274,9 +278,14 @@ class _ElevationScreenState extends State<ElevationScreen> {
 /// Tile SRTM belum diunduh: pesan dan tawaran unduh (PRD US-08).
 class _NoSrtmCard extends StatelessWidget {
   final bool usingGpx;
+  final bool canDownload; // false: belum ada paket untuk area ini
   final VoidCallback onDownload;
 
-  const _NoSrtmCard({required this.usingGpx, required this.onDownload});
+  const _NoSrtmCard({
+    required this.usingGpx,
+    required this.canDownload,
+    required this.onDownload,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -295,20 +304,26 @@ class _NoSrtmCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            usingGpx
+            !canDownload
+                ? 'GPX ini tidak berisi ketinggian dan paket offline untuk '
+                      'area ini belum tersedia, jadi profil belum bisa '
+                      'ditampilkan.'
+                : usingGpx
                 ? 'Sementara profil memakai ketinggian dari berkas GPX. Unduh '
                       'paket offline untuk profil dari SRTM.'
                 : 'GPX ini tidak berisi ketinggian, jadi profil belum bisa '
                       'ditampilkan. Unduh paket offline jalur ini dulu.',
             style: AppTypography.caption,
           ),
-          const SizedBox(height: 12),
-          PillButton(
-            label: 'Unduh paket',
-            icon: Icons.download_rounded,
-            style: PillStyle.tonal,
-            onPressed: onDownload,
-          ),
+          if (canDownload) ...[
+            const SizedBox(height: 12),
+            PillButton(
+              label: 'Unduh paket',
+              icon: Icons.download_rounded,
+              style: PillStyle.tonal,
+              onPressed: onDownload,
+            ),
+          ],
         ],
       ),
     );

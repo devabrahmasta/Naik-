@@ -35,6 +35,8 @@ void openTrailPackage(BuildContext context, Trail trail) {
 
 /// Layar 04: nama jalur, badge jarak, angka dari GPX, tanggal impor,
 /// pil "Paket offline" (05) dan "Mulai" (06), serta hapus GPX.
+/// Pil "Paket offline" hanya tampil bila ada paket yang mencakup jalur ini,
+/// supaya pengguna tidak ditawari unduhan yang tidak ada isinya.
 class TrailDetailScreen extends StatelessWidget {
   final Trail trail;
 
@@ -58,6 +60,16 @@ class TrailDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Katalog paket dimuat dari internet setelah aplikasi dibuka, jadi
+    // tombol paket ikut muncul begitu katalognya selesai dimuat.
+    return ListenableBuilder(
+      listenable: packageCatalog,
+      builder: (context, _) => _build(context),
+    );
+  }
+
+  Widget _build(BuildContext context) {
+    final hasPackage = trail.packageAvailable;
     final ascent = trail.ascentMeters;
     final start = trail.startMeters;
     final highest = trail.highestMeters;
@@ -65,15 +77,17 @@ class TrailDetailScreen extends StatelessWidget {
       photo: '',
       bottom: Row(
         children: [
-          Expanded(
-            child: PillButton(
-              label: 'Paket offline',
-              icon: Icons.download_rounded,
-              style: PillStyle.tonal,
-              onPressed: () => openTrailPackage(context, trail),
+          if (hasPackage) ...[
+            Expanded(
+              child: PillButton(
+                label: 'Paket offline',
+                icon: Icons.download_rounded,
+                style: PillStyle.tonal,
+                onPressed: () => openTrailPackage(context, trail),
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
+            const SizedBox(width: 12),
+          ],
           Expanded(
             child: PillButton(
               label: 'Mulai',
@@ -176,6 +190,14 @@ class TrailDetailScreen extends StatelessWidget {
                     'berisi ketinggian.',
           style: AppTypography.caption,
         ),
+        if (!hasPackage) ...[
+          const SizedBox(height: 4),
+          const Text(
+            'Peta offline untuk area ini belum tersedia. Navigasi tetap '
+            'menampilkan rute dan posisimu di kanvas polos.',
+            style: AppTypography.caption,
+          ),
+        ],
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,

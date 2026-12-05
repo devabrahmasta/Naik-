@@ -79,13 +79,15 @@ void main() {
     final route = Route('Merbabu Selo sample', [rows.map(pointOf).toList()]);
     final monitor = NavigationMonitor(route);
 
-    // Sampel manual hanya 334 m; belum cukup untuk menilai K2 per 5 km.
     for (final row in rows) {
       expect(monitor.onFix(row.fix).shouldAlarm, isFalse);
     }
 
     expect(monitor.log, hasLength(rows.length));
-    expect(monitor.log.where((row) => !row.passed), isNotEmpty);
+    expect(
+      monitor.log.map((row) => row.passed).toList(),
+      rows.map((row) => row.passed).toList(),
+    );
   });
 
   test('D5 replay sintetis: K1 terpenuhi pada deviasi yang diketahui', () {
@@ -100,6 +102,7 @@ void main() {
     for (var i = 0; i < rows.length; i++) {
       final row = rows[i];
       final state = monitor.onFix(row.fix);
+      expect(monitor.log.last.passed, row.passed, reason: 'fix ${i + 1}');
       final threshold = math.max(30.0, 2.0 * row.fix.accuracy);
 
       if (state.distance != null &&
@@ -126,7 +129,24 @@ void main() {
     );
   });
 
-  test('D5 K2 sintetis: tidak alarm pada 5 km dengan deviasi singkat', () {
+  test('D5 threshold mengikuti akurasi di atas T_min', () {
+    final d = OffRouteDetector(
+      minConsecutiveFixes: 1,
+      minDuration: Duration.zero,
+    );
+    final timestamp = DateTime(2026, 1, 1);
+
+    expect(
+      d.update(crossTrackDistance: 40, accuracy: 20, timestamp: timestamp),
+      isFalse,
+    );
+    expect(
+      d.update(crossTrackDistance: 40.1, accuracy: 20, timestamp: timestamp),
+      isTrue,
+    );
+  });
+
+  test('D5 K2 sintetis: alarm palsu maksimal 1 per 5 km', () {
     final rows = parseFixLogCsv(syntheticFiveKmOnRouteCsv());
     final route = Route('Jalur sintetis 5 km', [
       [pointOf(rows.first), pointOf(rows.last)],

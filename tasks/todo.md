@@ -36,7 +36,7 @@ Daftar tugas disusun berurutan sesuai ketergantungan di [plan.md](plan.md) dan [
   - `packages/geo_core/lib/geo_core.dart`
   - `packages/geo_core/test/gpx_test.dart`
 
-- [ ] Task: [Ariz] Kalibrasi dan kunci parameter `D5` melalui replay log CSV (`geo-core-metadata`)
+- [x] Task: [Ariz] Kalibrasi dan kunci parameter `D5` melalui replay log CSV (`geo-core-metadata`)
   Acceptance:
   - Parameter `A_max`, `T_min`, `k`, batas kecepatan/loncatan, dan ambang off-route di `NavigationMonitor` terverifikasi terhadap `merbabu_selo_sample.csv` dan `contoh-sintetis-keluar-jalur.csv`.
   - Nilai hasil kalibrasi memenuhi target latensi alarm `K1` (`<= 20` detik) dan alarm palsu `K2` (`<= 1 per 5 km`) serta tidak merusak test alarm yang ada.

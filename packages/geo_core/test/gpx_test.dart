@@ -130,6 +130,18 @@ void main() {
     expect(route.segments.single, hasLength(6));
   });
 
+  test('OSM Merbabu routes parse and preserve mapped discontinuity', () {
+    final selo = ok(dataFile('routes/merbabu-selo.gpx').readAsStringSync());
+    expect(selo.name, contains('Merbabu via Selo-Gancik'));
+    expect(selo.segments, hasLength(1));
+
+    final suwanting = ok(
+      dataFile('routes/merbabu-suwanting.gpx').readAsStringSync(),
+    );
+    expect(suwanting.name, contains('Merbabu via Suwanting'));
+    expect(suwanting.segments, hasLength(2));
+  });
+
   test(
     'buildRouteSummary calculates points, segments, distance and elevation',
     () {

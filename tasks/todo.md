@@ -23,7 +23,7 @@ Daftar tugas disusun berurutan sesuai ketergantungan di [plan.md](plan.md) dan [
 
 ### Jalur Ariz (Dart SDK Standalone — Tanpa Flutter SDK)
 
-- [ ] Task: [Ariz] Tambah ekstraksi metadata ringkasan rute GPX di `packages/geo_core` (`geo-core-metadata`)
+- [x] Task: [Ariz] Tambah ekstraksi metadata ringkasan rute GPX di `packages/geo_core` (`geo-core-metadata`)
   Acceptance:
   - Tersedia tipe ringkasan pure-Dart (mis. `RouteSummary`) dan fungsi pembangunnya di `packages/geo_core` yang menghitung jumlah titik, jumlah segmen, jarak total (meter), rentang elevasi min/max (jika `<ele>` tersedia), dan rentang waktu awal/akhir (jika `<time>` tersedia).
   - Menangani kasus rute kosong atau titik tanpa elevasi/waktu tanpa melempar exception.
@@ -50,12 +50,12 @@ Daftar tugas disusun berurutan sesuai ketergantungan di [plan.md](plan.md) dan [
 
 - [ ] Task: [Ariz] Siapkan paket spasial Merbabu, `catalog.json`, unggahan GitHub Releases, dan GPX uji (`data-prep-packages`)
   Acceptance:
-  - `tools/data_prep/README.md` terdokumentasi langkah konkret memotong `.mbtiles` Merbabu via QGIS (zoom `12–16`) dan mengunduh tile `.hgt` dari AWS Terrain Tiles beserta perhitungan checksum SHA-256.
-  - Berkas `catalog_template.json` / `catalog.json` berisi manifest Merbabu nyata dengan URL aset **GitHub Releases**, `sha256`, dan `sizeBytes` terverifikasi.
-  - Tersedia minimal 2 berkas `.gpx` jalur Gunung Merbabu yang valid di `data/routes/` untuk uji fitur multi-GPX per gunung.
+  - [ ] `tools/data_prep/README.md` terdokumentasi langkah konkret memotong `.mbtiles` Merbabu via QGIS (zoom `12–16`) dan mengunduh tile `.hgt` dari AWS Terrain Tiles beserta perhitungan checksum SHA-256.
+  - [ ] Berkas `catalog_template.json` / `catalog.json` berisi manifest Merbabu nyata dengan URL aset **GitHub Releases**, `sha256`, dan `sizeBytes` terverifikasi.
+  - [x] Tersedia minimal 2 berkas `.gpx` jalur Gunung Merbabu yang valid di `data/routes/` untuk uji fitur multi-GPX per gunung.
   Verify:
-  - Validasi parse setiap `.gpx` baru melalui test atau `dart test packages/geo_core`.
-  - Verifikasi dengan `Invoke-WebRequest` / browser bahwa URL `.mbtiles`, `.hgt`, dan `catalog.json` di GitHub Releases mengembalikan HTTP `200` dan hash SHA-256 cocok.
+  - [x] Validasi parse setiap `.gpx` baru melalui test atau `dart test packages/geo_core`.
+  - [ ] Verifikasi dengan `Invoke-WebRequest` / browser bahwa URL `.mbtiles`, `.hgt`, dan `catalog.json` di GitHub Releases mengembalikan HTTP `200` dan hash SHA-256 cocok.
   Files:
   - `tools/data_prep/README.md`
   - `tools/data_prep/catalog_template.json` `[baru]`

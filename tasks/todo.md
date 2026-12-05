@@ -48,14 +48,14 @@ Daftar tugas disusun berurutan sesuai ketergantungan di [plan.md](plan.md) dan [
   - `packages/geo_core/test/off_route_alarm_test.dart`
   - `data/logs/merbabu_selo_sample.csv`
 
-- [ ] Task: [Ariz] Siapkan paket spasial Merbabu, `catalog.json`, unggahan GitHub Releases, dan GPX uji (`data-prep-packages`)
+- [x] Task: [Ariz] Siapkan paket spasial Merbabu, `catalog.json`, unggahan GitHub Releases, dan GPX uji (`data-prep-packages`)
   Acceptance:
   - [x] `tools/data_prep/README.md` terdokumentasi langkah konkret memotong `.mbtiles` Merbabu via QGIS (zoom `12–16`) dan mengunduh tile `.hgt` dari AWS Terrain Tiles beserta perhitungan checksum SHA-256.
-  - [ ] Berkas `catalog_template.json` / `catalog.json` berisi manifest Merbabu nyata dengan URL aset **GitHub Releases**, `sha256`, dan `sizeBytes` terverifikasi.
+  - [x] Berkas `catalog_template.json` / `catalog.json` berisi manifest Merbabu nyata dengan URL aset **GitHub Releases**, `sha256`, dan `sizeBytes` terverifikasi.
   - [x] Tersedia minimal 2 berkas `.gpx` jalur Gunung Merbabu yang valid di `data/routes/` untuk uji fitur multi-GPX per gunung.
   Verify:
   - [x] Validasi parse setiap `.gpx` baru melalui test atau `dart test packages/geo_core`.
-  - [ ] Verifikasi dengan `Invoke-WebRequest` / browser bahwa URL `.mbtiles`, `.hgt`, dan `catalog.json` di GitHub Releases mengembalikan HTTP `200` dan hash SHA-256 cocok.
+  - [x] Verifikasi dengan `Invoke-WebRequest` / browser bahwa URL `.mbtiles`, `.hgt`, dan `catalog.json` di GitHub Releases mengembalikan HTTP `200` dan hash SHA-256 cocok.
   Files:
   - `tools/data_prep/README.md`
   - `tools/data_prep/catalog_template.json` `[baru]`

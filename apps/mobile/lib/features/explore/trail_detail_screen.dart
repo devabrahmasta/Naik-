@@ -5,9 +5,33 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/confirm_sheet.dart';
 import '../../core/widgets/hike_widgets.dart';
 import '../elevation/elevation_screen.dart';
+import '../map/package_catalog.dart';
 import '../map/package_download_screen.dart';
 import '../navigation/prepare_screen.dart';
 import '../route/catalog.dart';
+
+/// Membuka unduhan paket area yang mencakup [trail] (US-03), atau
+/// menjelaskan kenapa paket belum ada.
+void openTrailPackage(BuildContext context, Trail trail) {
+  if (!trail.packageAvailable) {
+    showInfoSheet(
+      context,
+      icon: Icons.cloud_off_rounded,
+      title: 'Paket belum tersedia',
+      message:
+          packageCatalog.message ??
+          'Belum ada paket offline (peta + SRTM) yang mencakup seluruh '
+              'jalur ${trail.name}. Tanpa paket, navigasi tetap menampilkan '
+              'rute dan posisi di kanvas polos.',
+    );
+    return;
+  }
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => PackageDownloadScreen(manifest: trail.package),
+    ),
+  );
+}
 
 /// Layar 04: nama jalur, badge jarak, angka dari GPX, tanggal impor,
 /// pil "Paket offline" (05) dan "Mulai" (06), serta hapus GPX.
@@ -46,26 +70,7 @@ class TrailDetailScreen extends StatelessWidget {
               label: 'Paket offline',
               icon: Icons.download_rounded,
               style: PillStyle.tonal,
-              onPressed: () {
-                if (!trail.packageAvailable) {
-                  showInfoSheet(
-                    context,
-                    icon: Icons.cloud_off_rounded,
-                    title: 'Paket belum tersedia',
-                    message:
-                        'Paket offline ${trail.name} belum diunggah tim. Tanpa '
-                        'paket, navigasi tetap menampilkan rute dan posisi di '
-                        'kanvas polos.',
-                  );
-                  return;
-                }
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        PackageDownloadScreen(manifest: trail.package),
-                  ),
-                );
-              },
+              onPressed: () => openTrailPackage(context, trail),
             ),
           ),
           const SizedBox(width: 12),

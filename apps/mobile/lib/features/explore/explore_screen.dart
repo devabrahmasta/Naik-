@@ -2,11 +2,11 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/confirm_sheet.dart';
 import '../../core/widgets/hike_widgets.dart';
-import '../map/package_download_screen.dart';
+import '../map/package_catalog.dart';
 import '../route/catalog.dart';
 import 'home_screen.dart';
+import 'trail_detail_screen.dart';
 import 'trail_row.dart';
 
 /// Tab Jelajah: cari dan daftar semua gunung di katalog lokal (US-05).
@@ -74,7 +74,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   style: AppTypography.body,
                 )
               else if (found.isEmpty)
-                const Text('Gunung tidak ditemukan.', style: AppTypography.body),
+                const Text(
+                  'Gunung tidak ditemukan.',
+                  style: AppTypography.body,
+                ),
               for (final m in found) _MountainRow(mountain: m),
             ],
           ),
@@ -131,41 +134,42 @@ class _MountainRow extends StatelessWidget {
 }
 
 /// Daftar paket offline per jalur (US-03, layar 05). Dibuka dari Pengaturan.
+/// Paket diambil dari `catalog.json` GitHub Releases dan dicocokkan dengan
+/// area tiap GPX di katalog gunung lokal.
 class DownloadsScreen extends StatelessWidget {
   const DownloadsScreen({super.key});
-
-  void _open(BuildContext context, Trail trail) {
-    if (!trail.packageAvailable) {
-      showInfoSheet(
-        context,
-        icon: Icons.cloud_off_rounded,
-        title: 'Paket belum tersedia',
-        message:
-            'Paket offline ${trail.name} belum diunggah tim. Tanpa paket, '
-            'layar navigasi tetap menampilkan rute dan posisi di kanvas polos.',
-      );
-      return;
-    }
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PackageDownloadScreen(manifest: trail.package),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Paket offline')),
+      appBar: AppBar(
+        title: const Text('Paket offline'),
+        actions: [
+          IconButton(
+            tooltip: 'Perbarui katalog paket',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: packageCatalog.load,
+          ),
+        ],
+      ),
       body: ListenableBuilder(
-        listenable: catalog,
+        listenable: Listenable.merge([catalog, packageCatalog]),
         builder: (context, _) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
             const Text(
-              'Peta dan data ketinggian per jalur untuk dipakai tanpa sinyal.',
+              'Peta dan data ketinggian per area untuk dipakai tanpa sinyal. '
+              'Unduh saat masih ada internet.',
               style: AppTypography.caption,
             ),
+            if (packageCatalog.loading) ...[
+              const SizedBox(height: 12),
+              const LinearProgressIndicator(),
+            ],
+            if (packageCatalog.message != null) ...[
+              const SizedBox(height: 12),
+              Text(packageCatalog.message!, style: AppTypography.label),
+            ],
             const SizedBox(height: 16),
             if (catalog.allTrails.isEmpty)
               const Text(
@@ -193,7 +197,7 @@ class DownloadsScreen extends StatelessWidget {
                     style: AppTypography.caption,
                   ),
                 ),
-                onTap: () => _open(context, trail),
+                onTap: () => openTrailPackage(context, trail),
               ),
           ],
         ),

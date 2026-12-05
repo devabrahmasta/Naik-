@@ -3,9 +3,8 @@ import 'package:flutter/material.dart' hide Route;
 import 'package:geo_core/geo_core.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/confirm_sheet.dart';
 import '../../core/widgets/hike_widgets.dart';
-import '../map/package_download_screen.dart';
+import '../explore/trail_detail_screen.dart';
 import '../route/catalog.dart';
 import 'elevation_chart.dart';
 import 'elevation_sources.dart';
@@ -131,24 +130,7 @@ class _ElevationScreenState extends State<ElevationScreen> {
       .loadSrtm(widget.trail)
       .then((srtm) => buildProfile(widget.trail, srtm));
 
-  void _offerDownload() {
-    final trail = widget.trail;
-    if (!trail.packageAvailable) {
-      showInfoSheet(
-        context,
-        icon: Icons.cloud_off_rounded,
-        title: 'Paket belum tersedia',
-        message:
-            'Paket offline ${trail.name} (peta + SRTM) belum diunggah tim.',
-      );
-      return;
-    }
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PackageDownloadScreen(manifest: trail.package),
-      ),
-    );
-  }
+  void _offerDownload() => openTrailPackage(context, widget.trail);
 
   @override
   Widget build(BuildContext context) {

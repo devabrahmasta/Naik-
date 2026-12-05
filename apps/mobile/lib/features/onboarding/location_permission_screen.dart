@@ -26,8 +26,9 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen>
   late final GnssService _service;
   late final bool _ownsService;
   StreamSubscription<GnssReadiness>? _readinessSubscription;
-  GnssReadiness _readiness =
-      const GnssReadiness(state: GnssReadinessState.checking);
+  GnssReadiness _readiness = const GnssReadiness(
+    state: GnssReadinessState.checking,
+  );
   bool _showExplanation = true;
   bool _isRequesting = false;
 
@@ -36,8 +37,7 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _ownsService = widget.gnssService == null;
-    _service = widget.gnssService ??
-        GnssService(mode: GnssSourceMode.hardware);
+    _service = widget.gnssService ?? GnssService(mode: GnssSourceMode.hardware);
 
     _readinessSubscription = _service.readinessStream.listen((readiness) {
       if (!mounted) return;
@@ -157,15 +157,9 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen>
                       ),
                     ),
                     const SizedBox(height: 24),
-                    Text(
-                      _title(state),
-                      style: AppTypography.title,
-                    ),
+                    Text(_title(state), style: AppTypography.title),
                     const SizedBox(height: 10),
-                    Text(
-                      _description(state),
-                      style: AppTypography.body,
-                    ),
+                    Text(_description(state), style: AppTypography.body),
                     if (_showExplanation &&
                         state == GnssReadinessState.permissionDenied) ...[
                       const SizedBox(height: 12),
@@ -232,10 +226,7 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen>
     }
   }
 
-  Widget _buildActions(
-    GnssReadinessState state,
-    bool reduceMotion,
-  ) {
+  Widget _buildActions(GnssReadinessState state, bool reduceMotion) {
     if (state == GnssReadinessState.ready) {
       return FilledButton.icon(
         onPressed: _continue,

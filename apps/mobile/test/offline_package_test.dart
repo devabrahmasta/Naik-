@@ -54,21 +54,14 @@ void main() {
   test('manifest dapat diserialkan dan dibaca kembali', () {
     final manifest = validManifest();
     final decoded = OfflinePackageManifest.fromJson(
-      jsonDecode(jsonEncode(manifest.toJson()))
-          as Map<String, dynamic>,
+      jsonDecode(jsonEncode(manifest.toJson())) as Map<String, dynamic>,
     );
     expect(decoded.packageId, 'merbabu-selo-v1');
     expect(decoded.files, hasLength(2));
   });
 
   test('ukuran paket diformat dalam satuan yang terbaca', () {
-    expect(
-      OfflinePackageManifest.formatBytes(512),
-      '512 B',
-    );
-    expect(
-      OfflinePackageManifest.formatBytes(1024 * 1024),
-      '1.0 MB',
-    );
+    expect(OfflinePackageManifest.formatBytes(512), '512 B');
+    expect(OfflinePackageManifest.formatBytes(1024 * 1024), '1.0 MB');
   });
 }

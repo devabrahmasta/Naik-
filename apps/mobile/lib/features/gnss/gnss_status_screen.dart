@@ -31,8 +31,9 @@ class _GnssStatusScreenState extends State<GnssStatusScreen>
   StreamSubscription<GnssFix>? _fixSub;
   StreamSubscription<GnssStatusSnapshot>? _statusSub;
 
-  GnssReadiness _readiness =
-      const GnssReadiness(state: GnssReadinessState.checking);
+  GnssReadiness _readiness = const GnssReadiness(
+    state: GnssReadinessState.checking,
+  );
   GnssFix? _latestFix;
   GnssStatusSnapshot? _latestStatus;
   String? _streamError;
@@ -203,8 +204,7 @@ class _GnssStatusScreenState extends State<GnssStatusScreen>
           iconColor: AppColors.accent,
           backgroundColor: AppColors.warnBg,
           title: 'Izin lokasi diperlukan',
-          description:
-              'HikeNav memerlukan izin lokasi tepat untuk membaca sinyal satelit dan akurasi posisi langsung dari perangkat tanpa internet.',
+          description: 'HikeNav memerlukan izin lokasi tepat untuk membaca sinyal satelit dan akurasi posisi langsung dari perangkat tanpa internet.',
           primaryLabel: 'Izinkan Lokasi',
           onPrimaryTap: () async {
             await _service.requestPermission();
@@ -226,8 +226,7 @@ class _GnssStatusScreenState extends State<GnssStatusScreen>
           iconColor: AppColors.accent,
           backgroundColor: AppColors.warnBg,
           title: 'GPS perangkat mati',
-          description:
-              'Aktifkan layanan lokasi (GPS) pada perangkat agar satelit dapat dilacak dan posisi Anda dapat diketahui.',
+          description: 'Aktifkan layanan lokasi (GPS) pada perangkat agar satelit dapat dilacak dan posisi Anda dapat diketahui.',
           primaryLabel: 'Buka Pengaturan Lokasi',
           onPrimaryTap: _service.openLocationSettings,
           secondaryLabel: 'Periksa Ulang',
@@ -242,8 +241,7 @@ class _GnssStatusScreenState extends State<GnssStatusScreen>
           iconColor: AppColors.danger,
           backgroundColor: AppColors.warnBg,
           title: 'Sensor GNSS tidak tersedia',
-          description: _readiness.message ??
-              'Perangkat atau emulator ini tidak menyediakan sensor GNSS langsung.',
+          description: _readiness.message ?? 'Perangkat atau emulator ini tidak menyediakan sensor GNSS langsung.',
           primaryLabel: 'Gunakan Simulasi',
           onPrimaryTap: () => _switchMode(GnssSourceMode.replay),
           secondaryLabel: 'Coba Lagi',
@@ -345,10 +343,7 @@ class _GnssStatusScreenState extends State<GnssStatusScreen>
               ],
             ),
             const SizedBox(height: 8),
-            Text(
-              visibleInfo,
-              style: AppTypography.body.copyWith(fontSize: 14),
-            ),
+            Text(visibleInfo, style: AppTypography.body.copyWith(fontSize: 14)),
             if (_service.mode == GnssSourceMode.hardware) ...[
               const SizedBox(height: 12),
               OutlinedButton.icon(
@@ -429,7 +424,8 @@ class _GnssStatusScreenState extends State<GnssStatusScreen>
     final status = _latestStatus;
 
     final int? used = status?.usedCount ?? fix?.satellitesUsed;
-    final int? visible = status?.visibleCount ??
+    final int? visible =
+        status?.visibleCount ??
         ((fix != null && fix.satellitesVisible > 0)
             ? fix.satellitesVisible
             : null);
@@ -438,12 +434,14 @@ class _GnssStatusScreenState extends State<GnssStatusScreen>
         ? '-'
         : '${used ?? '-'} / ${visible ?? '-'}';
 
-    final String accuracyValue =
-        fix != null ? '${fix.accuracy.toStringAsFixed(1)} m' : '-';
+    final String accuracyValue = fix != null
+        ? '${fix.accuracy.toStringAsFixed(1)} m'
+        : '-';
 
     final double? avgCn0 = status?.averageCn0Used ?? status?.averageCn0Visible;
-    final String cn0Value =
-        avgCn0 != null ? '${avgCn0.toStringAsFixed(1)} dB-Hz' : '-';
+    final String cn0Value = avgCn0 != null
+        ? '${avgCn0.toStringAsFixed(1)} dB-Hz'
+        : '-';
 
     final String coordValue = fix != null
         ? '${fix.latitude.toStringAsFixed(5)}, ${fix.longitude.toStringAsFixed(5)}'
@@ -522,10 +520,7 @@ class _GnssStatusScreenState extends State<GnssStatusScreen>
               ),
               const SizedBox(width: 8),
               const Expanded(
-                child: Text(
-                  'Skyplot satelit',
-                  style: AppTypography.headline,
-                ),
+                child: Text('Skyplot satelit', style: AppTypography.headline),
               ),
             ],
           ),
@@ -544,11 +539,7 @@ class _GnssStatusScreenState extends State<GnssStatusScreen>
               ),
               child: const Column(
                 children: [
-                  Icon(
-                    Icons.public_rounded,
-                    size: 36,
-                    color: AppColors.ink2,
-                  ),
+                  Icon(Icons.public_rounded, size: 36, color: AppColors.ink2),
                   SizedBox(height: 8),
                   Text(
                     'Belum ada data sebaran satelit',
@@ -570,7 +561,10 @@ class _GnssStatusScreenState extends State<GnssStatusScreen>
                   'Grafik skyplot GNSS menampilkan $usedCount satelit terpakai dari $visibleCount satelit terlihat. Lihat daftar di bawah untuk rincian angka per satelit.',
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 300, maxHeight: 300),
+                  constraints: const BoxConstraints(
+                    maxWidth: 300,
+                    maxHeight: 300,
+                  ),
                   child: AspectRatio(
                     aspectRatio: 1,
                     child: CustomPaint(
@@ -606,10 +600,7 @@ class _GnssStatusScreenState extends State<GnssStatusScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Konstelasi aktif',
-            style: AppTypography.headline,
-          ),
+          const Text('Konstelasi aktif', style: AppTypography.headline),
           const SizedBox(height: 10),
           if (counts.isEmpty)
             const Text(
@@ -647,13 +638,14 @@ class _GnssStatusScreenState extends State<GnssStatusScreen>
   }
 
   Widget _buildSatelliteListCard() {
-    final satellites = [...(_latestStatus?.satellites ?? const <SatelliteInfo>[])]
-      ..sort((a, b) {
-        if (a.usedInFix != b.usedInFix) {
-          return a.usedInFix ? -1 : 1;
-        }
-        return b.cn0DbHz.compareTo(a.cn0DbHz);
-      });
+    final satellites =
+        [...(_latestStatus?.satellites ?? const <SatelliteInfo>[])]
+          ..sort((a, b) {
+            if (a.usedInFix != b.usedInFix) {
+              return a.usedInFix ? -1 : 1;
+            }
+            return b.cn0DbHz.compareTo(a.cn0DbHz);
+          });
 
     return _SurfaceCard(
       child: Column(
@@ -888,10 +880,7 @@ class _MetricTile extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            subtitle,
-            style: AppTypography.caption,
-          ),
+          Text(subtitle, style: AppTypography.caption),
         ],
       ),
     );
@@ -1007,9 +996,7 @@ class _LegendItem extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        Flexible(
-          child: Text(label, style: AppTypography.caption),
-        ),
+        Flexible(child: Text(label, style: AppTypography.caption)),
       ],
     );
   }
@@ -1086,10 +1073,7 @@ class _GnssActionStateCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(description, style: AppTypography.body.copyWith(fontSize: 15)),
           const SizedBox(height: 20),
-          FilledButton(
-            onPressed: onPrimaryTap,
-            child: Text(primaryLabel),
-          ),
+          FilledButton(onPressed: onPrimaryTap, child: Text(primaryLabel)),
           if (secondaryLabel != null && onSecondaryTap != null) ...[
             const SizedBox(height: 10),
             OutlinedButton(

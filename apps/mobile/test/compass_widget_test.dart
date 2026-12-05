@@ -13,16 +13,20 @@ void main() {
       expect(CompassMath.formatBearing(45), '45° TL');
       expect(CompassMath.formatBearing(90), '90° T');
       expect(CompassMath.formatBearing(225), '225° BD');
-      expect(CompassMath.relativeAngleDegrees(
-        targetBearingDegrees: 30,
-        headingDegrees: 350,
-      ), 40);
+      expect(
+        CompassMath.relativeAngleDegrees(
+          targetBearingDegrees: 30,
+          headingDegrees: 350,
+        ),
+        40,
+      );
     });
   });
 
   group('CompassCard', () {
-    testWidgets('displays heading degrees and cardinal direction',
-        (tester) async {
+    testWidgets('displays heading degrees and cardinal direction', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -68,37 +72,39 @@ void main() {
     });
 
     testWidgets(
-        'hides compass dial and keeps bearing text when magnetometer is missing',
-        (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: CompassCard(
-              reading: CompassReading(
-                azimuthDegrees: null,
-                accuracy: CompassAccuracy.unavailable,
-                hasMagnetometer: false,
-                timestamp: DateTime(2026, 11, 29),
+      'hides compass dial and keeps bearing text when magnetometer is missing',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: CompassCard(
+                reading: CompassReading(
+                  azimuthDegrees: null,
+                  accuracy: CompassAccuracy.unavailable,
+                  hasMagnetometer: false,
+                  timestamp: DateTime(2026, 11, 29),
+                ),
+                isOffRoute: true,
+                targetBearingDegrees: 135,
+                targetDistanceMeters: 38,
               ),
-              isOffRoute: true,
-              targetBearingDegrees: 135,
-              targetDistanceMeters: 38,
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.byKey(const ValueKey('compass_dial')), findsNothing);
-      expect(find.text('135° TG'), findsOneWidget);
-      expect(find.text('(38 m)'), findsOneWidget);
-      expect(
-        find.text('Sensor magnetometer tidak tersedia di perangkat ini.'),
-        findsOneWidget,
-      );
-    });
+        expect(find.byKey(const ValueKey('compass_dial')), findsNothing);
+        expect(find.text('135° TG'), findsOneWidget);
+        expect(find.text('(38 m)'), findsOneWidget);
+        expect(
+          find.text('Sensor magnetometer tidak tersedia di perangkat ini.'),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('shows figure-8 calibration hint on low accuracy',
-        (tester) async {
+    testWidgets('shows figure-8 calibration hint on low accuracy', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -114,14 +120,12 @@ void main() {
         ),
       );
 
-      expect(
-        find.textContaining('membentuk angka 8'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('membentuk angka 8'), findsOneWidget);
     });
 
-    testWidgets('renders without overflow at 360dp width and 2.0 text scale',
-        (tester) async {
+    testWidgets('renders without overflow at 360dp width and 2.0 text scale', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(360, 720);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);

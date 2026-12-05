@@ -27,20 +27,12 @@ class AppShadows {
 
   /// Bayangan kartu lembut (y 6, blur 20, hitam kehijauan 7%).
   static const List<BoxShadow> card = [
-    BoxShadow(
-      color: Color(0x121F2A1C),
-      offset: Offset(0, 6),
-      blurRadius: 20,
-    ),
+    BoxShadow(color: Color(0x121F2A1C), offset: Offset(0, 6), blurRadius: 20),
   ];
 
   /// Bayangan elemen melayang (y 10, blur 28, hitam kehijauan 12%).
   static const List<BoxShadow> float = [
-    BoxShadow(
-      color: Color(0x1F1F2A1C),
-      offset: Offset(0, 10),
-      blurRadius: 28,
-    ),
+    BoxShadow(color: Color(0x1F1F2A1C), offset: Offset(0, 10), blurRadius: 28),
   ];
 }
 
@@ -94,9 +86,7 @@ class AppTypography {
 
   /// Menambahkan angka tabular untuk metrik statistik agar lebar kolom stabil.
   static TextStyle tabular(TextStyle base) {
-    return base.copyWith(
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
+    return base.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
   }
 }
 

@@ -100,7 +100,9 @@ class FileTrackingStorage implements TrackingStorage {
 
   Future<Directory> _rootDir() async {
     final base = await (_directoryProvider ?? getApplicationSupportDirectory)();
-    final dir = Directory('${base.path}${Platform.pathSeparator}hikenav_tracks');
+    final dir = Directory(
+      '${base.path}${Platform.pathSeparator}hikenav_tracks',
+    );
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
@@ -124,7 +126,10 @@ class FileTrackingStorage implements TrackingStorage {
     final root = await _rootDir();
     final headerFile = _headerFile(root, session.id);
     final tmpFile = File('${headerFile.path}.tmp');
-    await tmpFile.writeAsString(jsonEncode(session.toHeaderJson()), flush: true);
+    await tmpFile.writeAsString(
+      jsonEncode(session.toHeaderJson()),
+      flush: true,
+    );
     await tmpFile.rename(headerFile.path);
 
     final pointer = _activePointerFile(root);

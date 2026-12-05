@@ -20,10 +20,7 @@ void main() {
     );
   }
 
-  GnssFix fix({
-    double accuracy = 8.5,
-    bool isMock = false,
-  }) {
+  GnssFix fix({double accuracy = 8.5, bool isMock = false}) {
     return GnssFix(
       latitude: -7.45320,
       longitude: 110.43850,
@@ -41,16 +38,13 @@ void main() {
   GnssService serviceWithFixStream(StreamController<GnssFix> fixes) {
     return GnssService(
       mode: GnssSourceMode.hardware,
-      nativeStateReader: () async => const GnssNativeState(
-        hasPermission: true,
-        isGpsEnabled: true,
-      ),
+      nativeStateReader: () async =>
+          const GnssNativeState(hasPermission: true, isGpsEnabled: true),
       customFixStream: fixes.stream,
     );
   }
 
-  testWidgets('menampilkan kanvas offline kosong tanpa paket',
-      (tester) async {
+  testWidgets('menampilkan kanvas offline kosong tanpa paket', (tester) async {
     final fixes = StreamController<GnssFix>.broadcast();
     final service = serviceWithFixStream(fixes);
     addTearDown(fixes.close);
@@ -63,8 +57,7 @@ void main() {
     expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
   });
 
-  testWidgets('menampilkan koordinat dan menolak fix mock',
-      (tester) async {
+  testWidgets('menampilkan koordinat dan menolak fix mock', (tester) async {
     final fixes = StreamController<GnssFix>.broadcast();
     final service = serviceWithFixStream(fixes);
     addTearDown(fixes.close);
@@ -83,8 +76,9 @@ void main() {
     expect(find.textContaining('8.5 m akurasi'), findsOneWidget);
   });
 
-  testWidgets('mempertahankan status sinyal lemah untuk akurasi buruk',
-      (tester) async {
+  testWidgets('mempertahankan status sinyal lemah untuk akurasi buruk', (
+    tester,
+  ) async {
     final fixes = StreamController<GnssFix>.broadcast();
     final service = serviceWithFixStream(fixes);
     addTearDown(fixes.close);

@@ -31,7 +31,7 @@ import '../waypoint/waypoint_store.dart';
 
 /// Lokasi map.mbtiles paket jalur ini bila sudah diunduh (US-02, US-03).
 Future<String?> offlineMapPath(Trail? trail) async {
-  if (trail == null) return null;
+  if (trail == null || !trail.packageAvailable) return null;
   try {
     final docs = await getApplicationDocumentsDirectory();
     if (!await isPackageReady(docs, trail.package)) return null;
@@ -265,8 +265,10 @@ class _NavigationScreenState extends State<NavigationScreen> {
                 left: 74, // sejajar pil status, di kanan tombol kembali
                 top: top + 68,
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.surface,
                     borderRadius: BorderRadius.circular(999),

@@ -4,6 +4,7 @@ import 'package:geo_core/geo_core.dart';
 import '../../core/database/route_database.dart';
 import '../../core/database/sqlite_app_database.dart';
 import '../map/offline_package.dart';
+import '../map/package_catalog.dart';
 
 /// Katalog gunung lokal (PRD US-05). Isinya hanya gunung yang punya minimal
 /// satu berkas GPX hasil impor pengguna; tidak ada data jalur bawaan.
@@ -47,7 +48,10 @@ class Trail {
   double get distanceKm {
     var meters = 0.0;
     for (var i = 1; i < points.length; i++) {
-      meters += ElevationProfileBuilder.distanceMeters(points[i - 1], points[i]);
+      meters += ElevationProfileBuilder.distanceMeters(
+        points[i - 1],
+        points[i],
+      );
     }
     return meters / 1000;
   }
@@ -86,33 +90,13 @@ class Trail {
     return eles.reduce((a, b) => a > b ? a : b).round();
   }
 
-  /// Server paket offline belum ada, jadi semua paket belum bisa diunduh.
-  // shortcut: diganti pembacaan catalog.json dari GitHub Releases (US-03).
-  bool get packageAvailable => false;
+  /// Paket area dari `catalog.json` yang mencakup seluruh rute ini (US-03).
+  AreaPackage? get areaPackage => packageCatalog.packageFor(points);
 
-  /// Paket offline jalur ini (US-03).
-  // shortcut: alamat unduhan masih contoh (example.invalid); diganti di US-03.
-  OfflinePackageManifest get package => OfflinePackageManifest(
-    packageId: 'route-$id-v1',
-    routeId: 'route-$id',
-    areaName: 'Paket $mountainName via $name',
-    version: 1,
-    estimatedBytes: 34 * 1024 * 1024,
-    files: [
-      OfflinePackageFile(
-        name: 'map.mbtiles',
-        type: 'mbtiles',
-        sizeBytes: 30 * 1024 * 1024,
-        url: 'https://example.invalid/paket/route-$id/map.mbtiles',
-      ),
-      OfflinePackageFile(
-        name: 'elevation.hgt',
-        type: 'srtm',
-        sizeBytes: 4 * 1024 * 1024,
-        url: 'https://example.invalid/paket/route-$id/elevation.hgt',
-      ),
-    ],
-  );
+  bool get packageAvailable => areaPackage != null;
+
+  /// Manifest paket; hanya dipanggil bila [packageAvailable] true.
+  OfflinePackageManifest get package => areaPackage!.manifest;
 }
 
 /// Memuat katalog dari database dan memberi tahu layar bila isinya berubah.
@@ -178,15 +162,17 @@ class CatalogStore extends ChangeNotifier {
       if (points.length < 2) continue; // tidak terjadi bila lolos impor
       final key = r.mountainName.toLowerCase();
       names.putIfAbsent(key, () => r.mountainName);
-      byName.putIfAbsent(key, () => []).add(
-        Trail(
-          id: r.id,
-          name: r.name,
-          mountainName: names[key]!,
-          points: points,
-          importedAt: r.importedAt,
-        ),
-      );
+      byName
+          .putIfAbsent(key, () => [])
+          .add(
+            Trail(
+              id: r.id,
+              name: r.name,
+              mountainName: names[key]!,
+              points: points,
+              importedAt: r.importedAt,
+            ),
+          );
     }
     final list = [
       for (final e in byName.entries)
@@ -224,8 +210,18 @@ String formatMeters(int meters) {
 }
 
 const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-  'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
 ];
 
 /// Contoh: "5 Des 2026".

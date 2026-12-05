@@ -107,6 +107,7 @@ class GpxElevation implements ElevationProvider {
 /// Membaca semua `.hgt` dari paket offline jalur ini, bila sudah diunduh.
 Future<SrtmTiles?> loadPackageSrtm(Trail trail) async {
   try {
+    if (!trail.packageAvailable) return null;
     final docs = await getApplicationDocumentsDirectory();
     if (!await isPackageReady(docs, trail.package)) return null;
     final dir = Directory(

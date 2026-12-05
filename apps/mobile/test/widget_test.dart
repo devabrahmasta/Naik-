@@ -190,9 +190,9 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    // Loading GPS tampil, peta jatuh ke online, tombol masih mati.
+    // Loading GPS tampil, paket belum ada, tombol masih mati.
     expect(find.text('Mencari satelit…'), findsOneWidget);
-    expect(find.text('Peta online (butuh sinyal)'), findsOneWidget);
+    expect(find.text('Peta offline belum diunduh'), findsOneWidget);
     expect(find.text('Lengkapi daftar periksa (1/4)'), findsOneWidget);
 
     fixes.add(fixAt(0));

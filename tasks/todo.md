@@ -50,7 +50,7 @@ Daftar tugas disusun berurutan sesuai ketergantungan di [plan.md](plan.md) dan [
 
 - [ ] Task: [Ariz] Siapkan paket spasial Merbabu, `catalog.json`, unggahan GitHub Releases, dan GPX uji (`data-prep-packages`)
   Acceptance:
-  - [ ] `tools/data_prep/README.md` terdokumentasi langkah konkret memotong `.mbtiles` Merbabu via QGIS (zoom `12–16`) dan mengunduh tile `.hgt` dari AWS Terrain Tiles beserta perhitungan checksum SHA-256.
+  - [x] `tools/data_prep/README.md` terdokumentasi langkah konkret memotong `.mbtiles` Merbabu via QGIS (zoom `12–16`) dan mengunduh tile `.hgt` dari AWS Terrain Tiles beserta perhitungan checksum SHA-256.
   - [ ] Berkas `catalog_template.json` / `catalog.json` berisi manifest Merbabu nyata dengan URL aset **GitHub Releases**, `sha256`, dan `sizeBytes` terverifikasi.
   - [x] Tersedia minimal 2 berkas `.gpx` jalur Gunung Merbabu yang valid di `data/routes/` untuk uji fitur multi-GPX per gunung.
   Verify:

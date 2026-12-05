@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:hikenav_mobile/core/theme/app_theme.dart';
 import 'package:hikenav_mobile/features/gnss/gnss_service.dart';
 import 'package:hikenav_mobile/features/onboarding/location_permission_screen.dart';
+import 'package:hikenav_mobile/features/map/package_catalog.dart';
 import 'package:hikenav_mobile/features/route/catalog.dart';
 import 'package:hikenav_mobile/features/shell/app_shell.dart';
 
@@ -11,6 +12,9 @@ void main() {
   // Katalog gunung lokal (US-05) dimuat dari SQLite; layar ikut diperbarui
   // begitu selesai, jadi tidak perlu ditunggu di sini.
   catalog.load();
+  // Katalog paket offline dari GitHub Releases (US-03): salinan lokal dulu,
+  // lalu versi terbaru bila ada internet.
+  packageCatalog.load();
   runApp(const HikeNavApp());
 }
 

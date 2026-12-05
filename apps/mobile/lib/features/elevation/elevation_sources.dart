@@ -62,9 +62,9 @@ class SrtmTiles implements ElevationProvider {
   }
 }
 
-/// Ketinggian dari titik GPX terdekat yang punya `<ele>`.
-/// Titik sampel profil selalu berada di garis rute, jadi titik terdekat
-/// cukup mewakili.
+/// Ketinggian dari `<ele>` GPX, diinterpolasi lurus di sepanjang segmen GPX
+/// terdekat. Titik sampel profil (tiap 30 m) bisa jatuh di antara dua titik
+/// GPX; tanpa interpolasi profil jadi bertangga dan ETA Tobler terlalu lama.
 class GpxElevation implements ElevationProvider {
   final List<GeoPoint> points; // hanya yang punya ele
 
@@ -79,17 +79,28 @@ class GpxElevation implements ElevationProvider {
   @override
   double? elevationAt(double latitude, double longitude) {
     if (points.isEmpty) return null;
-    GeoPoint best = points.first;
+    if (points.length == 1) return points.first.ele;
+    // Bidang datar lokal: bujur dikali cos(lintang) supaya skala x dan y sama.
+    final k = math.cos(latitude * math.pi / 180);
     var bestDistance = double.infinity;
-    for (final p in points) {
-      // Cukup jarak kuadrat derajat untuk membandingkan yang terdekat.
-      final d = math.pow(p.lat - latitude, 2) + math.pow(p.lon - longitude, 2);
+    var bestEle = points.first.ele!;
+    for (var i = 1; i < points.length; i++) {
+      final a = points[i - 1], b = points[i];
+      final ax = a.lon * k, ay = a.lat, bx = b.lon * k, by = b.lat;
+      final px = longitude * k, py = latitude;
+      final dx = bx - ax, dy = by - ay;
+      final len2 = dx * dx + dy * dy;
+      // t = posisi proyeksi titik pada segmen (0 = di a, 1 = di b).
+      var t = len2 == 0 ? 0.0 : ((px - ax) * dx + (py - ay) * dy) / len2;
+      t = t.clamp(0.0, 1.0);
+      final cx = ax + t * dx, cy = ay + t * dy;
+      final d = (px - cx) * (px - cx) + (py - cy) * (py - cy);
       if (d < bestDistance) {
-        bestDistance = d.toDouble();
-        best = p;
+        bestDistance = d;
+        bestEle = a.ele! + t * (b.ele! - a.ele!);
       }
     }
-    return best.ele;
+    return bestEle;
   }
 }
 

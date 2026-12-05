@@ -60,13 +60,15 @@ void main() {
     expect(tiles.elevationAt(-6.5, 110.4), isNull); // di luar tile
   });
 
-  test('GpxElevation memakai titik GPX terdekat', () {
+  test('GpxElevation interpolasi lurus di antara titik GPX', () {
     final gpx = GpxElevation(const [
       GeoPoint(0, 0, 100),
       GeoPoint(0.01, 0, 200),
+      GeoPoint(0.02, 0, 150),
     ]);
-    expect(gpx.elevationAt(0.002, 0), 100);
-    expect(gpx.elevationAt(0.009, 0), 200);
+    expect(gpx.elevationAt(0.002, 0), closeTo(120, 0.01));
+    expect(gpx.elevationAt(0.015, 0), closeTo(175, 0.01));
+    expect(gpx.elevationAt(-0.01, 0), 100); // sebelum awal: tinggi awal
     expect(GpxElevation(const [GeoPoint(0, 0)]).isEmpty, isTrue);
   });
 
@@ -156,5 +158,23 @@ void main() {
       expect(find.text('Tertinggi'), findsOneWidget);
       expect(find.text('Estimasi per kilometer'), findsOneWidget);
     });
+  });
+
+  test('GPX menanjak rata: ETA Tobler sesuai lereng, tidak bertangga', () {
+    // 3 km ke utara, naik 13,3 m tiap 50 m (lereng ±0,266).
+    final points = [
+      for (var i = 0; i <= 60; i++)
+        GeoPoint(-7.48 + i * 0.00045, 110.43, 1500 + i * 13.3),
+    ];
+    final trail = Trail(
+      id: 1,
+      name: 'Uji',
+      mountainName: 'Gunung Uji',
+      importedAt: DateTime(2026, 12, 5),
+      points: points,
+    );
+    final sections = etaSections(buildProfile(trail, null).profile!);
+    // Tobler: 6·e^(-3,5·|0,266+0,05|) ≈ 1,99 km/jam -> ±30 menit per km.
+    expect(sections.first.seconds / 60, closeTo(30, 2));
   });
 }

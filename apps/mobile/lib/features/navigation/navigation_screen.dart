@@ -257,6 +257,26 @@ class _NavigationScreenState extends State<NavigationScreen> {
                 simulating: _simulating,
               ),
             ),
+            // PRD US-02: tanpa paket peta, posisi juga ditampilkan sebagai koordinat.
+            if (_offline == false && _lastFix != null)
+              Positioned(
+                left: 74, // sejajar pil status, di kanan tombol kembali
+                top: top + 68,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(999),
+                    boxShadow: AppShadows.card,
+                  ),
+                  child: Text(
+                    '${_lastFix!.latitude.toStringAsFixed(5)}, '
+                    '${_lastFix!.longitude.toStringAsFixed(5)}',
+                    style: AppTypography.caption,
+                  ),
+                ),
+              ),
             DraggableScrollableSheet(
               initialChildSize: _minSheet,
               minChildSize: _minSheet,
@@ -324,7 +344,7 @@ class _StatusBar extends StatelessWidget {
         : ('GPS ${f.accuracy.round()} m', true);
     final parts = [
       gps,
-      if (offline == false) 'Peta online',
+      if (offline == false) 'Tanpa peta',
       if (simulating) 'Simulasi',
     ];
     return Row(

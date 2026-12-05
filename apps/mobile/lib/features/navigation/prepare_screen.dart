@@ -131,7 +131,7 @@ class _PrepareScreenState extends State<PrepareScreen> {
                 loadingText: 'Memeriksa paket offline…',
                 doneText: _offlineMap == true
                     ? 'Paket offline siap'
-                    : 'Peta online (butuh sinyal)',
+                    : 'Peta offline belum diunduh',
                 warn: _offlineMap == false,
               ),
             ],

@@ -2,7 +2,8 @@
 
 **Status:** Approved (Final untuk V1 — siap masuk ke Phase 2 Plan)  
 **Acuan Kontrak:** `CLAUDE.md`, `docs/HikeNav_PRD_v0.2.md`, `docs/HikeNav_UX_v0.1.md`, `docs/design.md`  
-**Peta Kapabilitas:** `spec/capability-map.md`
+**Peta Kapabilitas:** `spec/capability-map.md`  
+**Status implementasi:** diperbarui 2026-12-05 setelah merge PR #11 (lihat bagian *Status Implementasi*).
 
 ---
 
@@ -10,7 +11,7 @@
 
 1. Tim berjumlah 3 orang sesuai daftar di `CLAUDE.md`: **Deva** dan **Lintang** menggunakan **Flutter SDK + perangkat/emulator Android** untuk debugging, sedangkan **Ariz** bekerja **tanpa Flutter SDK** (menginstal **Dart SDK standalone** untuk mengembangkan dan menguji `packages/geo_core`).
 2. Ariz tidak menjalankan `flutter run` / `flutter test` / debugging Flutter, namun tetap dapat menguji kode pure-Dart lewat `dart test packages/geo_core`, menyiapkan data spasial (`tools/data_prep/`), mengelola rilis paket di **GitHub Releases**, serta menginstal APK hasil build Lintang di HP Android untuk uji lapangan.
-3. Fitur inti GNSS (`US-01`, `US-06`, `US-07`, `US-10`, `US-11`), tile reader MBTiles (`US-02`), downloader paket (`US-03`), parser GPX dasar (`US-05`), dan engine tracking (`US-04`) sudah ada fondasinya di repo; fokus V1 sekarang adalah **melengkapi celah kontrak baru** (`US-05` katalog lokal multi-GPX, `US-03` wiring GitHub Releases, `US-04` banner baterai `≤ 15%`, `US-08` UI profil elevasi & ETA, dan `US-12` Ringkasan & Riwayat).
+3. Fitur inti GNSS (`US-01`, `US-06`, `US-07`, `US-10`, `US-11`), tile reader MBTiles (`US-02`), downloader paket (`US-03`), parser GPX dasar (`US-05`), dan engine tracking (`US-04`) sudah ada fondasinya di repo; fokus V1 sekarang adalah **melengkapi celah kontrak baru** (`US-05` katalog lokal multi-GPX, `US-03` wiring GitHub Releases, `US-04` banner baterai `≤ 15%`, `US-08` UI profil elevasi & ETA, dan sisa `US-12` Ringkasan & Riwayat). Rincian yang sudah/belum ada di bagian *Status Implementasi*.
 4. Satu area gunung uji awal untuk MVP adalah **Gunung Merbabu** (mengikuti koordinat default `OfflineMapScreen` dan contoh `tools/data_prep/README.md`), dengan paket `.mbtiles` + `.hgt` + `catalog.json` dihosting di **GitHub Releases**, sambil tetap mendukung impor file `.gpx` gunung mana pun dari luar.
 
 ---
@@ -30,11 +31,34 @@ Menyelesaikan **HikeNav V1 (MVP)** sebagai aplikasi Android navigasi pendakian *
 
 | Anggota / Track | Lingkungan Kerja | Tanggung Jawab Utama | Output Konkret |
 |---|---|---|---|
-| **Deva — Flutter UI, Katalog GPX & Elevasi** *(Flutter SDK + device/emulator)* | Flutter SDK, Android Studio/VS Code, Emulator/HP | • `US-05`: Tabel SQLite `mountains` & `routes`, dialog pilih/buat gunung saat impor `.gpx`, UI katalog gunung & daftar multi-GPX per gunung.<br>• `US-03` / `US-02`: Mengganti `demoPackage` placeholder di `main.dart` agar membaca `catalog.json` dari **GitHub Releases** & meneruskan path `.mbtiles` + `.hgt` terunduh ke `OfflineMapScreen`.<br>• `US-08`: Membangun UI profil elevasi SRTM & Tobler ETA di `apps/mobile/lib/features/elevation/`.<br>• Memelihara UI `US-06`, `US-07`, `US-10` di `features/route/` & `features/waypoint/`. | Widget screens, SQLite schema migration, unit/widget test UI di `apps/mobile/test/`. |
-| **Lintang — Flutter Tracking Flow, Platform/GNSS & Ringkasan** *(Flutter SDK + HP Android fisik)* | Flutter SDK, Android SDK/Kotlin, HP Android fisik | • `US-04`: Menghubungkan `TrackingController` & `TrackingControlsSheet` ke layar peta utama + implementasi banner hemat baterai non-intrusif (`≤ 15%`).<br>• `US-12`: Membangun layar Ringkasan setelah pendakian selesai & daftar Riwayat pendakian lokal dari `TrackingStorage.loadCompletedSessions()`.<br>• Memelihara native Kotlin (`GnssChannelPlugin.kt`, `TrackingService.kt`) dan `features/gnss/` (`US-01`, `US-11`), mengecek integrasi PR, serta menghasilkan **build APK** untuk diuji di HP. | Integrasi tracking end-to-end, layar Ringkasan & Riwayat, APK rilis uji lapangan. |
+| **Deva — Flutter UI, Katalog GPX & Elevasi** *(Flutter SDK + device/emulator)* | Flutter SDK, Android Studio/VS Code, Emulator/HP | • `US-05`: Tabel SQLite `mountains` & `routes`, dialog pilih/buat gunung saat impor `.gpx`, UI katalog gunung & daftar multi-GPX per gunung.<br>• `US-03` / `US-02`: Mengganti alamat paket contoh (`example.invalid`) dan `packageAvailable = false` di `features/explore/catalog.dart` agar membaca `catalog.json` dari **GitHub Releases** & meneruskan path `.mbtiles` + `.hgt` terunduh ke `OfflineMapScreen`; menghapus cadangan tile OSM online di `map_screen.dart`.<br>• `US-08`: Membangun UI profil elevasi SRTM & Tobler ETA di `apps/mobile/lib/features/elevation/`.<br>• Memelihara UI `US-06`, `US-07`, `US-10` di `features/route/` & `features/waypoint/`. | Widget screens, SQLite schema migration, unit/widget test UI di `apps/mobile/test/`. |
+| **Lintang — Flutter Tracking Flow, Platform/GNSS & Ringkasan** *(Flutter SDK + HP Android fisik)* | Flutter SDK, Android SDK/Kotlin, HP Android fisik | • `US-04`: Implementasi banner hemat baterai non-intrusif (`≤ 15%`). *(Wiring `TrackingController` ke layar Navigasi sudah selesai.)*<br>• `US-12`: Melengkapi layar Ringkasan & Riwayat yang sudah ada di `features/history/` (tambah peta jejak + daftar waypoint, profil elevasi SRTM dari komponen `US-08`) dan memindahkannya ke `features/tracking/`.<br>• Memelihara native Kotlin (`GnssChannelPlugin.kt`, `TrackingService.kt`) dan `features/gnss/` (`US-01`, `US-11`), mengecek integrasi PR, serta menghasilkan **build APK** untuk diuji di HP. | Integrasi tracking end-to-end, layar Ringkasan & Riwayat, APK rilis uji lapangan. |
 | **Ariz — Geo Core, Data Prep, QA Lapangan & Dokumentasi** *(Dart SDK standalone, tanpa Flutter SDK)* | Git, **Dart SDK standalone**, QGIS, browser, HP Android (install APK) | • **Geo Core (`packages/geo_core/`):** Ekstraksi metadata rute GPX (jarak, titik, rentang waktu/elevasi) & penyetelan parameter L0–L4 (`D5`) berdasar replay log CSV, diuji mandiri dengan `dart test`.<br>• **Data Prep (`tools/data_prep/`):** Memotong raster `.mbtiles` (OSM zoom 12–16 via QGIS) dan mengambil `.hgt` SRTM 1″ (AWS Terrain Tiles), menyusun `catalog.json` statis, lalu mengunggah paket ke **GitHub Releases**.<br>• **QA & Dokumentasi:** Menyiapkan berkas `.gpx` uji (`data/routes/`), menguji APK di HP fisik saat uji jalan/lapangan, mengekspor log CSV (`US-10`), memverifikasi KPI `K1`–`K5`, dan merapikan atribusi + laporan. | Fungsi pure-Dart + test di `packages/geo_core/`, paket `.mbtiles` + `.hgt` + `catalog.json` di **GitHub Releases**, skrip/panduan `data_prep`, log CSV uji & laporan QA. |
 
 > **Aturan kerja bagi Ariz (tanpa Flutter SDK):** Ariz **tidak menyentuh** `apps/mobile/lib/` atau `apps/mobile/android/` secara langsung karena tidak memiliki Flutter SDK untuk menjalankan `flutter test` / debugging UI. Jika ada kebutuhan logika baru untuk UI, Ariz menuliskan fungsi pure-Dart serta unit test-nya di `packages/geo_core/` (terverifikasi `dart test packages/geo_core`), lalu Deva atau Lintang menghubungkannya ke UI Flutter.
+
+---
+
+## Status Implementasi (per 2026-12-05)
+
+| US | Status | Sisa pekerjaan |
+|---|---|---|
+| `US-01` Status GNSS | ✅ Selesai | — |
+| `US-02` Peta offline | 🔧 Koreksi | Hapus cadangan tile OSM online; tanpa paket tampil kanvas kosong + koordinat |
+| `US-03` Unduh area | ⬜ Sebagian | Pengelola unduhan + cek penyimpanan + SHA-256 sudah ada; belum ada paket di GitHub Releases dan pembaca `catalog.json` |
+| `US-04` Rekam jalur | ⬜ Sebagian | Foreground service, gating, pemulihan sesi, wiring ke Navigasi sudah ada; banner baterai `≤ 15%` belum |
+| `US-05` Katalog GPX | ⬜ Sebagian | Impor GPX + pesan galat sudah ada; tabel `mountains`/`routes`, dialog pilih/ketik gunung, multi-GPX belum; katalog bawaan `catalog.dart` masih dipakai |
+| `US-06` Keluar jalur | ✅ Selesai | Uji perangkat (izin notifikasi ditolak) |
+| `US-07` Waypoint | ✅ Selesai | — |
+| `US-08` Elevasi & ETA | ⬜ Sebagian | Logika L4 di `geo_core` selesai; UI `features/elevation/` belum ada |
+| `US-09` Izin | ✅ Selesai | Peringatan "aplikasi alat bantu" sekali di awal belum ada (PRD Security) |
+| `US-10` Log & ekspor | ✅ Selesai | — |
+| `US-11` Kompas | ✅ Selesai | Uji perangkat tanpa magnetometer |
+| `US-12` Ringkasan & Riwayat | ⬜ Sebagian | Ringkasan (jarak, durasi, naik/turun, ekspor) + Riwayat lokal sudah ada; peta jejak & daftar waypoint belum; elevasi masih dari GNSS; folder masih `features/history/` |
+| `US-13` Pin foto | ⬜ Ditunda (V1.1) | — |
+| `geo_core` metadata GPX | ⬜ Belum | Ekstraksi jarak total, jumlah titik, rentang elevasi dari GPX |
+| `tools/data_prep` | ⬜ Belum | Baru berisi README; `.mbtiles`, `.hgt`, `catalog.json` belum dibuat |
+| Kalibrasi `D5` | ⬜ Belum | Uji replay dengan log sintetis sudah ada; log lapangan nyata belum |
 
 ---
 
@@ -98,6 +122,11 @@ Naik-/
 │   │       ├── route/       # US-05, US-06, US-10 (impor GPX, katalog gunung lokal, off-route, ekspor)
 │   │       ├── tracking/    # US-04, US-12 (rekam jalur, banner baterai, ringkasan, riwayat)
 │   │       ├── elevation/   # US-08 (profil elevasi SRTM & Tobler ETA) [akan dibuat]
+│   │       ├── explore/     # [sementara] Beranda, Jelajah, katalog bawaan (diganti katalog lokal US-05)
+│   │       ├── history/     # [sementara] Ringkasan & Riwayat US-12 (dipindah ke tracking/)
+│   │       ├── navigation/  # Layar Persiapan & Navigasi (menyatukan peta, tracking, off-route, kompas)
+│   │       ├── settings/    # Pengaturan & Tentang (atribusi OSM/SRTM)
+│   │       ├── shell/       # Bottom navigation 4 tab
 │   │       ├── waypoint/    # US-07 (tandai & daftar titik)
 │   │       └── onboarding/  # US-09 (izin lokasi)
 │   ├── test/                # Widget, storage, dan DB test Flutter

@@ -2,7 +2,7 @@
 **Navigasi pendakian offline untuk Android, berbasis GNSS**
 
 **Versi:** 0.2 (Diperbarui dengan Keputusan Kontrak Final) | **Tanggal:** 2026-12-04 | **Platform:** Android, Flutter + modul Kotlin | **Backend:** tidak ada (hanya *static file hosting* HTTPS untuk unduhan paket peta & elevasi)
-**Status:** Implementasi berjalan. `v0.1` tetap sebagai arsip dan tidak diubah.
+**Status:** Implementasi berjalan. Bagian 2 hanya memuat sisa pekerjaan per 2026-12-05 (⬜ belum, 🔧 koreksi). `v0.1` tetap sebagai arsip dan tidak diubah.
 **Dasar angka:** *Usulan* = ditetapkan tim, menunggu kalibrasi dari log lapangan nyata.
 
 ---
@@ -31,67 +31,62 @@
 - **Pendaki mahasiswa:** anggaran terbatas, ponsel Android kelas menengah, butuh peta yang jalan tanpa sinyal.
 - **Pendaki di jalur bercabang atau berkabut:** butuh peringatan bila salah jalur.
 
-### User Stories & Acceptance Criteria
+### User Stories & Acceptance Criteria (sisa pekerjaan per 2026-12-05)
 
-**US-01 Status GNSS (P0).** *Sebagai pendaki, saya ingin melihat status satelit dan akurasi agar tahu seberapa bisa dipercaya posisi saya.*
-- Menampilkan jumlah satelit terlihat dan terpakai, konstelasi, C/N0, akurasi horizontal, dan skyplot.
-- GPS mati atau belum ada fix: tampil "mencari satelit" dan tombol ke pengaturan lokasi.
+Bagian ini hanya memuat kriteria yang **belum dikerjakan** (⬜) atau **sudah ada tapi perlu dikoreksi** (🔧). Kriteria yang sudah selesai dipindah ke daftar "Sudah selesai" di bawah, jadi tidak perlu dikerjakan ulang. Kalimat lengkap kriteria lama ada di riwayat git (commit `320b075`).
+
+**US-01 Status GNSS (P0).** Selesai semua.
 
 **US-02 Posisi di peta offline (P0).** *Sebagai pendaki, saya ingin melihat posisi saya di peta tanpa internet.*
-- Peta tampil dalam mode pesawat; lingkaran akurasi mengikuti akurasi fix.
-- Di luar area terunduh: tampil posisi dan koordinat di kanvas kosong; tidak memuat dari internet.
+- 🔧 Di luar area terunduh: tampil posisi dan koordinat di kanvas kosong; **tidak memuat dari internet**. Sekarang peta masih mengambil tile dari `tile.openstreetmap.org` bila paket belum ada (`map_screen.dart`); cadangan online ini harus dihapus.
 
 **US-03 Unduh area (P0).** *Sebagai pendaki, saya ingin mengunduh peta dan elevasi satu area sebelum berangkat.*
-- Pilih area, unduh paket statis (`.mbtiles` dan `.hgt`) lewat tautan HTTPS langsung dari **GitHub Releases**, tersimpan lokal. Penyimpanan penuh: pesan jelas, unduhan tidak dimulai.
-- P1: estimasi ukuran sebelum unduh dan unduhan dapat dilanjutkan.
+- ⬜ Unduh paket statis (`.mbtiles` dan `.hgt`) lewat tautan HTTPS dari **GitHub Releases** berdasarkan `catalog.json`. Sekarang alamat unduhan masih contoh (`example.invalid`) dan paket ditandai belum tersedia, jadi tombol unduh belum berfungsi. Butuh: paket + `catalog.json` diunggah ke GitHub Releases, lalu aplikasi membaca `catalog.json`.
+- ⬜ P1: estimasi ukuran sebelum unduh dan unduhan dapat dilanjutkan.
 
 **US-04 Rekam jalur (P0).** *Sebagai pendaki, saya ingin merekam jalur saya.*
-- Jalan terus saat layar mati lewat *foreground service* dengan notifikasi permanen (K4).
-- Fix yang gagal gating tidak dihitung ke jarak tetapi tetap tercatat di log.
-- Aplikasi dimatikan sistem: data terekam tidak hilang.
-- Saat daya baterai perangkat rendah (`≤ 15%`), tampilkan banner pengingat hemat baterai secara non-intrusif tanpa mengganggu atau menghentikan perekaman.
+- ⬜ Saat daya baterai perangkat rendah (`≤ 15%`), tampilkan banner pengingat hemat baterai secara non-intrusif tanpa mengganggu atau menghentikan perekaman. (Yang ada sekarang hanya centang "baterai" di layar Persiapan.)
 
 **US-05 Muat rute referensi & Katalog Gunung Lokal (P0).** *Sebagai pendaki, saya ingin memuat dan mengelompokkan berkas GPX jalur pendakian dari luar secara lokal.*
-- Impor berkas `.gpx` lokal dari penyimpanan perangkat. Berkas rusak atau kosong: pesan galat, tidak crash.
-- Saat mengimpor berkas `.gpx`, pengguna dapat memilih nama gunung yang sudah ada atau mengetik nama gunung baru.
-- UI katalog gunung hanya menampilkan gunung yang sudah memiliki minimal satu berkas `.gpx` hasil impor pengguna (tidak ada katalog jalur bawaan atau dari layanan pihak ketiga).
-- Satu gunung dapat menampung lebih dari satu berkas `.gpx` sehingga pengguna dapat memilih jalur, membandingkan kelengkapan titik/elevasi, atau memilih versi berkas yang lebih baru.
+- ⬜ Saat mengimpor berkas `.gpx`, pengguna dapat memilih nama gunung yang sudah ada atau mengetik nama gunung baru. GPX hasil impor disimpan di perangkat (butuh tabel gunung dan rute di SQLite).
+- 🔧 UI katalog gunung hanya menampilkan gunung yang sudah memiliki minimal satu berkas `.gpx` hasil impor pengguna. Sekarang Beranda dan Jelajah masih memakai katalog bawaan yang ditulis di kode (`catalog.dart`); katalog ini diganti katalog lokal.
+- ⬜ Satu gunung dapat menampung lebih dari satu berkas `.gpx` sehingga pengguna dapat memilih jalur, membandingkan kelengkapan titik/elevasi, atau memilih versi berkas yang lebih baru.
 
-**US-06 Peringatan keluar jalur (P0).** *Sebagai pendaki, saya ingin diperingatkan saat menyimpang agar segera kembali.*
-- Aturan keputusan ada di Bagian 4 (logika L3).
-- Peringatan: notifikasi lokal, getar, dan banner, semuanya offline; izin notifikasi ditolak: banner dan getar tetap bekerja.
-- Getar: pola 3 × 400 ms (*Usulan*), diulang bersama alarm tiap 60 dtk selama masih di luar jalur.
-- Menampilkan arah dan jarak ke titik terdekat di jalur.
-- Sinyal lemah (akurasi > A_max): tampil "sinyal GPS lemah", tidak ada alarm.
+**US-06 Peringatan keluar jalur (P0).** Selesai semua (sisa uji di perangkat, lihat Strategi Pengujian).
 
-**US-07 Waypoint (P0).** *Sebagai pendaki, saya ingin menandai titik penting.*
-- Satu ketukan menyimpan fix terakhir yang lolos gating; belum ada fix: tombol memberi pesan.
-- Daftar waypoint menampilkan jarak dan arah dari posisi saat ini.
+**US-07 Waypoint (P0).** Selesai semua.
 
-**US-08 Profil elevasi dan ETA (P0).** *Sebagai pendaki, saya ingin tahu tanjakan dan waktu tempuh.*
-- Profil elevasi dari SRTM; total naik, total turun, tinggi minimum dan maksimum.
-- ETA per segmen dengan fungsi Tobler (logika L4); tile SRTM belum diunduh: pesan dan tawaran unduh.
-- P1: kalibrasi ETA dari kecepatan aktual.
+**US-08 Profil elevasi dan ETA (P0).** *Sebagai pendaki, saya ingin tahu tanjakan dan waktu tempuh.* Logika L4 di `geo_core` sudah ada; yang belum adalah layar di aplikasi.
+- ⬜ Profil elevasi rute dari SRTM; total naik, total turun, tinggi minimum dan maksimum.
+- ⬜ ETA per segmen dengan fungsi Tobler; tile SRTM belum diunduh: pesan dan tawaran unduh.
+- ⬜ P1: kalibrasi ETA dari kecepatan aktual.
 
-**US-09 Izin dan penggunaan pertama (P0).** *Sebagai pengguna baru, saya ingin tahu kenapa izin diminta.*
-- Penjelasan sebelum dialog izin lokasi. Izin ditolak: keadaan kosong dengan tombol ke pengaturan, tidak crash.
-- Tidak memakai posisi bawaan diam-diam bila lokasi tidak tersedia.
+**US-09 Izin dan penggunaan pertama (P0).** Selesai semua.
 
-**US-10 Log dan ekspor (P0).** *Sebagai pengembang, saya ingin mengekspor log fix agar algoritma bisa disetel dan diuji ulang.*
-- Tiap fix: waktu, lat, lon, tinggi, akurasi, kecepatan, jumlah satelit terpakai, status lolos/gagal gating.
-- Ekspor CSV dan GPX; tidak ada unggahan.
+**US-10 Log dan ekspor (P0).** Selesai semua.
 
-**US-11 Kompas dan arah ke jalur (P0).** *Sebagai pendaki, saya ingin melihat arah hadap dan arah kembali ke jalur agar tahu harus berjalan ke mana saat tersesat.*
-- Kompas di sheet Navigasi menampilkan arah hadap ponsel dalam derajat dan mata angin (U, T, S, B), dari sensor magnetometer, tanpa internet.
-- Saat keluar jalur (US-06), panah kompas menunjuk titik terdekat di rute (bearing dari posisi ke titik itu) beserta jaraknya.
-- Ponsel tanpa magnetometer: kompas disembunyikan, arah ke jalur tetap tampil sebagai teks bearing.
-- Akurasi sensor rendah: tampil ajakan kalibrasi (gerakan angka 8).
+**US-11 Kompas dan arah ke jalur (P0).** Selesai semua (sisa uji di perangkat tanpa magnetometer).
 
 **US-12 Ringkasan dan Riwayat Pendakian (P0).** *Sebagai pendaki, saya ingin melihat ringkasan setelah selesai mendaki dan membuka kembali riwayat pendakian lama secara offline.*
-- Setelah pendakian diakhiri, tampil layar Ringkasan: jarak tempuh, durasi bergerak dan total, total naik dan turun, peta jejak aktual, profil elevasi (jika SRTM tersedia), daftar waypoint, serta tombol ekspor GPX dan CSV.
-- Daftar Riwayat menyimpan sesi pendakian yang selesai secara lokal di perangkat agar pengguna dapat membuka ulang ringkasan dan peta jejak kapan saja tanpa internet.
+- ⬜ Layar Ringkasan menampilkan **peta jejak aktual** dan **daftar waypoint** (keduanya juga saat dibuka dari Riwayat).
+- 🔧 Profil elevasi di Ringkasan sekarang memakai tinggi GNSS; ganti dengan profil SRTM dari komponen US-08 (tetap pakai tinggi GNSS bila SRTM tidak tersedia).
+- 🔧 Layar Ringkasan dan Riwayat sekarang ada di `features/history/`; pindahkan ke `features/tracking/` sesuai struktur repo.
 
-**US-13 Galeri Pin Foto Terklaster di Peta Riwayat (P1).** *Sebagai pendaki, saya ingin melihat foto-foto yang saya ambil selama pendakian langsung pada titiknya di peta riwayat.*
+**Sudah selesai (tidak perlu dikerjakan ulang):**
+- US-01: jumlah satelit terlihat/terpakai, konstelasi, C/N0, akurasi, skyplot; "mencari satelit" + tombol ke pengaturan lokasi.
+- US-02: lingkaran akurasi mengikuti akurasi fix; teks koordinat posisi; peta dari paket MBTiles lokal.
+- US-03: pengelola unduhan paket; cek penyimpanan penuh (pesan jelas, unduhan tidak dimulai).
+- US-04: *foreground service* dengan notifikasi permanen; fix gagal gating tidak dihitung ke jarak tapi masuk log; pemulihan sesi saat aplikasi dimatikan sistem.
+- US-05: impor GPX dari penyimpanan perangkat; berkas rusak/kosong memberi pesan, tidak crash.
+- US-06: logika L3; notifikasi, getar 3 × 400 ms tiap 60 dtk, dan banner; arah dan jarak ke titik terdekat; banner "sinyal GPS lemah" tanpa alarm.
+- US-07: satu ketukan menyimpan fix lolos gating, pesan bila belum ada fix; daftar waypoint dengan jarak dan arah.
+- US-08 (logika): interpolasi bilinear SRTM, profil elevasi dengan sampel 30 m dan histeresis 3 m, Tobler (`geo_core`).
+- US-09: penjelasan sebelum izin; izin ditolak: keadaan kosong + tombol ke pengaturan.
+- US-10: log tiap fix (waktu, lat, lon, tinggi, akurasi, kecepatan, bearing, satelit terpakai/terlihat, lolos/gagal); ekspor CSV dan GPX tanpa unggahan.
+- US-11: kompas derajat + U/T/S/B; panah ke titik terdekat saat keluar jalur; tanpa magnetometer: teks bearing; ajakan kalibrasi angka 8.
+- US-12: Ringkasan (jarak, durasi bergerak dan total, naik/turun, ekspor GPX/CSV); Riwayat sesi selesai tersimpan lokal.
+
+**US-13 Galeri Pin Foto Terklaster di Peta Riwayat (P1).** ⬜ Belum dikerjakan. *Sebagai pendaki, saya ingin melihat foto-foto yang saya ambil selama pendakian langsung pada titiknya di peta riwayat.*
 - Pada layar Riwayat pendakian, peta jalur yang telah dilewati menampilkan pin-pin foto sesuai koordinat lokasi pengambilannya (disimpan lokal di perangkat, tetap offline).
 - Mengetuk pin foto memunculkan pratinjau foto yang diambil di titik tersebut.
 - Jika terdapat lebih dari satu foto pada titik yang berdekatan, pin foto otomatis terkumpul menjadi satu (*marker clustering*) dengan indikator jumlah foto dan dapat di-*expand* (membuka daftar foto di klaster tersebut atau memecah pin).
@@ -220,14 +215,15 @@ Algoritma inti ditulis sendiri; pustaka dipakai untuk render peta, SQLite, notif
 ### Security & Privacy
 - Lokasi, rekaman, dan waypoint hanya di perangkat; tidak ada unggahan.
 - Tidak ada kunci API di dalam aplikasi; unduhan lewat HTTPS dengan validasi sertifikat standar.
-- Layar "Tentang" memuat atribusi OpenStreetMap contributors (ODbL) dan sumber SRTM.
-- Peringatan sekali di awal bahwa aplikasi adalah alat bantu.
+- Layar "Tentang" memuat atribusi OpenStreetMap contributors (ODbL) dan sumber SRTM. *(sudah ada di Pengaturan)*
+- ⬜ Peringatan sekali di awal bahwa aplikasi adalah alat bantu. *(belum ada)*
 
 ### Strategi Pengujian
-- **Uji unit** Geo Core: cross-track, gating, Tobler, interpolasi bilinear, dengan hasil hitungan manual.
-- **Uji putar ulang (replay):** log CSV (US-10) dimasukkan ulang ke pipeline untuk memeriksa keputusan keluar jalur dan menyetel A_max, T_min, k tanpa kembali ke lapangan. Ini seam tertinggi.
-- **Uji UI minimal:** izin ditolak dan GPS mati.
-- **Uji perangkat:** K1 sampai K5 di ≥ 2 ponsel Android berbeda.
+- **Uji unit** Geo Core: cross-track, gating, Tobler, interpolasi bilinear, dengan hasil hitungan manual. *(sudah ada)*
+- **Uji putar ulang (replay):** log CSV (US-10) dimasukkan ulang ke pipeline untuk memeriksa keputusan keluar jalur. *(uji replay dengan log sintetis sudah ada)* ⬜ Menyetel A_max, T_min, k dari log lapangan nyata belum dilakukan.
+- **Uji UI minimal:** izin ditolak dan GPS mati. *(sudah ada)*
+- ⬜ **Uji UI** untuk fitur baru: impor GPX ke katalog gunung (US-05) dan layar profil elevasi/ETA (US-08).
+- ⬜ **Uji perangkat:** K1 sampai K5 di ≥ 2 ponsel Android berbeda, termasuk: izin notifikasi ditolak (banner dan getar tetap jalan) dan ponsel tanpa magnetometer.
 
 ---
 

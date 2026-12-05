@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:hikenav_mobile/core/platform/gnss_channel.dart';
 import 'package:hikenav_mobile/core/theme/app_theme.dart';
@@ -396,9 +397,8 @@ class _CompassDialPainter extends CustomPainter {
       lubberPaint,
     );
 
-    final rotationRad = -CompassMath.normalizeDegrees(headingDegrees) *
-        math.pi /
-        180.0;
+    final rotationRad =
+        -CompassMath.normalizeDegrees(headingDegrees) * math.pi / 180.0;
 
     // Tanda tick tiap 10° (lebih panjang tiap 30° & 90°)
     for (var deg = 0; deg < 360; deg += 10) {

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geo_core/geo_core.dart';
@@ -16,11 +17,16 @@ class OfflineMapScreen extends StatefulWidget {
   final String? mbtilesPath;
   final List<GeoPoint> routePoints;
 
+  /// true di layar Navigasi: bilah atas, koordinat, tombol tambahan, dan
+  /// banner diurus layar Navigasi, jadi peta hanya menampilkan peta.
+  final bool navigationMode;
+
   const OfflineMapScreen({
     super.key,
     this.gnssService,
     this.mbtilesPath,
     this.routePoints = const [],
+    this.navigationMode = false,
   });
 
   @override
@@ -186,6 +192,14 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
                   tileProvider: _mapPackage!.provider,
                   minNativeZoom: 12,
                   maxNativeZoom: 16,
+                )
+              else
+                // Cadangan bila paket offline belum ada: tile OSM dimuat
+                // hanya saat dilihat (tanpa unduh massal, sesuai kebijakan OSM).
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.hikenav.hikenav_mobile',
+                  maxNativeZoom: 16,
                 ),
               if (route.isNotEmpty)
                 PolylineLayer(
@@ -241,35 +255,29 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
                 ),
             ],
           ),
-          if (_mapPackage == null)
+          if (_mapPackage == null && !widget.navigationMode)
             Positioned(
               left: 16,
-              right: 16,
-              top: 170,
+              top: MediaQuery.paddingOf(context).top + 72,
               child: Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(999),
                   boxShadow: AppShadows.card,
                 ),
-                child: const Column(
+                child: const Row(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Peta area belum tersedia',
-                      style: AppTypography.headline,
-                    ),
-                    SizedBox(height: 6),
-                    Text(
-                      'Gunakan paket MBTiles offline atau unduh area terlebih dahulu.',
-                      style: AppTypography.body,
-                    ),
+                    Icon(Icons.wifi_rounded, size: 16, color: AppColors.ink2),
+                    SizedBox(width: 6),
+                    Text('Peta online · butuh sinyal',
+                        style: AppTypography.caption),
                   ],
                 ),
               ),
             ),
+          if (!widget.navigationMode)
           Positioned(
             left: 16,
             right: 16,
@@ -317,14 +325,14 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
           ),
           Positioned(
             right: 16,
-            bottom: accepted == null ? 72 : 112,
+            bottom: widget.navigationMode ? 40 : (accepted == null ? 72 : 112),
             child: _IconButton(
               tooltip: 'Pusatkan posisi',
               icon: Icons.my_location_rounded,
               onPressed: _recenter,
             ),
           ),
-          if (accepted != null)
+          if (accepted != null && !widget.navigationMode)
             Positioned(
               left: 16,
               right: 76,
@@ -359,7 +367,8 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
             ),
           Positioned(
             left: 16,
-            bottom: 8,
+            // Di layar Navigasi, 24 px bawah peta tertutup tepi sheet.
+            bottom: widget.navigationMode ? 32 : 8,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
@@ -375,8 +384,9 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
               ),
             ),
           ),
-          MapActions(gating: _gating, fixes: _service.fixStream),
-          if (widget.routePoints.length >= 2)
+          if (!widget.navigationMode)
+            MapActions(gating: _gating, fixes: _service.fixStream),
+          if (widget.routePoints.length >= 2 && !widget.navigationMode)
             OffRouteOverlay(fixes: _service.fixStream, routePoints: widget.routePoints),
         ],
       ),

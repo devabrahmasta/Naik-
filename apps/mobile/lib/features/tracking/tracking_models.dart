@@ -1,12 +1,7 @@
 import 'package:geo_core/geo_core.dart';
 
 /// Status siklus hidup sesi perekaman jalur (US-04).
-enum TrackingStatus {
-  idle,
-  recording,
-  paused,
-  completed,
-}
+enum TrackingStatus { idle, recording, paused, completed }
 
 /// Ringkasan metrik pendakian yang sedang berjalan atau selesai (US-04).
 class TrackingMetrics {
@@ -38,10 +33,7 @@ class RecordedTrackPoint {
   final GeoPoint point;
   final DateTime recordedAt;
 
-  const RecordedTrackPoint({
-    required this.point,
-    required this.recordedAt,
-  });
+  const RecordedTrackPoint({required this.point, required this.recordedAt});
 
   Map<String, dynamic> toJson() {
     return {
@@ -197,12 +189,11 @@ class TrackingSessionSnapshot {
           : null,
       accumulatedMovingMs: (json['accumulatedMovingMs'] as num?)?.toInt() ?? 0,
       distanceMeters: (json['distanceMeters'] as num?)?.toDouble() ?? 0.0,
-      totalAscentMeters:
-          (json['totalAscentMeters'] as num?)?.toDouble() ?? 0.0,
+      totalAscentMeters: (json['totalAscentMeters'] as num?)?.toDouble() ?? 0.0,
       totalDescentMeters:
           (json['totalDescentMeters'] as num?)?.toDouble() ?? 0.0,
-      elevationAnchorMeters:
-          (json['elevationAnchorMeters'] as num?)?.toDouble(),
+      elevationAnchorMeters: (json['elevationAnchorMeters'] as num?)
+          ?.toDouble(),
       trackPoints: trackPoints,
       fixLogs: fixLogs,
     );

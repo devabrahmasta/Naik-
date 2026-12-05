@@ -1,5 +1,6 @@
 import 'dart:async';
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 // Diberi awalan geo karena Flutter juga punya kelas bernama Route.
 import 'package:geo_core/geo_core.dart' as geo;
@@ -14,12 +15,18 @@ class OffRouteOverlay extends StatefulWidget {
   final Stream<geo.GnssFix> fixes;
   final List<geo.GeoPoint> routePoints; // minimal 2 titik
   final AlertService? alerts; // null = getar + notifikasi sungguhan
+  final double topPadding; // jarak banner dari atas (di bawah bilah status)
+  final double bottomPadding; // jarak pil Mengerti dari bawah
+  final ValueChanged<geo.NavigationState>? onState; // untuk panah kompas
 
   const OffRouteOverlay({
     super.key,
     required this.fixes,
     required this.routePoints,
     this.alerts,
+    this.topPadding = 8,
+    this.bottomPadding = 16,
+    this.onState,
   });
 
   @override
@@ -46,6 +53,7 @@ class _OffRouteOverlayState extends State<OffRouteOverlay> {
 
   void _onFix(geo.GnssFix fix) {
     final state = _monitor.onFix(fix);
+    widget.onState?.call(state);
     final wasOffRoute = _isOffRoute;
 
     if (state.distance != null) _meters = state.distance!.meters;
@@ -99,7 +107,7 @@ class _OffRouteOverlayState extends State<OffRouteOverlay> {
           top: 0,
           child: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: EdgeInsets.only(top: widget.topPadding),
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
                 reverseDuration: const Duration(milliseconds: 130),
@@ -115,7 +123,7 @@ class _OffRouteOverlayState extends State<OffRouteOverlay> {
             bottom: 0,
             child: SafeArea(
               child: Padding(
-                padding: const EdgeInsets.only(bottom: 16),
+                padding: EdgeInsets.only(bottom: widget.bottomPadding),
                 child: UnderstoodPill(onPressed: _onUnderstood),
               ),
             ),

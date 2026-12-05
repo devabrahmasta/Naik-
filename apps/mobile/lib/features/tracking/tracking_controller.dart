@@ -73,7 +73,8 @@ class TrackingController extends ChangeNotifier {
       totalDuration: s.totalDurationAt(now),
       totalAscentMeters: s.totalAscentMeters,
       totalDescentMeters: s.totalDescentMeters,
-      currentElevationMeters: _lastAcceptedFix?.altitude ??
+      currentElevationMeters:
+          _lastAcceptedFix?.altitude ??
           (_trackPoints.isNotEmpty ? _trackPoints.last.point.ele : null),
       trackPointCount: _trackPoints.length,
       totalFixesLogged: _fixLogs.length,
@@ -296,8 +297,11 @@ class TrackingController extends ChangeNotifier {
 
   Future<int> _drainPendingNativeFixes() async {
     if (!isActive) return 0;
-    final drainer = _customPendingNativeFixesDrainer ??
-        (_manageServiceLifecycle ? GnssChannel.drainPendingTrackingFixes : null);
+    final drainer =
+        _customPendingNativeFixesDrainer ??
+        (_manageServiceLifecycle
+            ? GnssChannel.drainPendingTrackingFixes
+            : null);
     if (drainer == null) return 0;
     final pending = await drainer();
     for (final fix in pending) {

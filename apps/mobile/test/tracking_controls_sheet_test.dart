@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hikenav_mobile/features/gnss/gnss_service.dart';
@@ -67,7 +68,7 @@ void main() {
       expect(find.text('Akhiri rekaman jalur?'), findsOneWidget);
       await tester.tap(
         find.descendant(
-          of: find.byType(AlertDialog),
+          of: find.byType(BottomSheet),
           matching: find.text('Akhiri'),
         ),
       );
@@ -173,7 +174,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
-    expect(find.text('Perekaman jalur aktif'), findsOneWidget);
+    expect(find.text('Akhiri rekaman?'), findsOneWidget);
     await tester.tap(find.text('Lanjut mendaki'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 50));

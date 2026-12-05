@@ -58,20 +58,18 @@ void main() {
       expect(received.length, equals(30));
     });
 
-    test('defaultStatusStream() menghasilkan snapshot satelit dengan konstelasi dan C/N0',
-        () async {
-      final snapshots =
-          await ReplayGnssSource.defaultStatusStream(ticks: 3).toList();
+    test('defaultStatusStream() menghasilkan snapshot satelit dengan konstelasi dan C/N0', () async {
+      final snapshots = await ReplayGnssSource.defaultStatusStream(ticks: 3)
+          .toList();
       expect(snapshots.length, equals(3));
       expect(snapshots.first.visibleCount, equals(12));
       expect(snapshots.first.usedCount, equals(9));
       expect(snapshots.first.averageCn0Used, isNotNull);
     });
 
-    test('defaultCompassStream() & CompassReading.fromMap membaca metadata akurasi kompas',
-        () async {
-      final readings =
-          await ReplayGnssSource.defaultCompassStream(ticks: 3).toList();
+    test('defaultCompassStream() & CompassReading.fromMap membaca metadata akurasi kompas', () async {
+      final readings = await ReplayGnssSource.defaultCompassStream(ticks: 3)
+          .toList();
       expect(readings.length, equals(3));
       expect(readings.first.hasMagnetometer, isTrue);
       expect(readings.first.accuracy, CompassAccuracy.high);

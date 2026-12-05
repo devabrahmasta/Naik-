@@ -12,9 +12,7 @@ class SqliteAppDatabase implements AppDatabase {
   Future<Database>? _opening;
 
   /// [factory] dan [fileName] hanya diganti saat tes di laptop.
-  SqliteAppDatabase({DatabaseFactory? factory, String fileName = 'hikenav.db'})
-    : _factory = factory,
-      _fileName = fileName;
+  SqliteAppDatabase({this._factory, this._fileName = 'hikenav.db'});
 
   /// Dibuka sekali saja, lalu dipakai ulang oleh semua method.
   Future<Database> _db() {

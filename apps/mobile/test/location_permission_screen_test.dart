@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hikenav_mobile/core/theme/app_theme.dart';
@@ -19,14 +20,11 @@ void main() {
     );
   }
 
-  testWidgets('menjelaskan izin sebelum menampilkan tindakan',
-      (tester) async {
+  testWidgets('menjelaskan izin sebelum menampilkan tindakan', (tester) async {
     final service = GnssService(
       mode: GnssSourceMode.hardware,
-      nativeStateReader: () async => const GnssNativeState(
-        hasPermission: false,
-        isGpsEnabled: true,
-      ),
+      nativeStateReader: () async =>
+          const GnssNativeState(hasPermission: false, isGpsEnabled: true),
     );
     addTearDown(service.dispose);
 
@@ -36,24 +34,20 @@ void main() {
     expect(find.text('Izin lokasi diperlukan'), findsOneWidget);
     expect(find.text('Izinkan Lokasi'), findsOneWidget);
     expect(find.text('Buka Pengaturan Aplikasi'), findsOneWidget);
-    expect(
-      find.textContaining('Tidak memakai lokasi diam-diam'),
-      findsNothing,
-    );
+    expect(find.textContaining('Tidak memakai lokasi diam-diam'), findsNothing);
     expect(
       find.textContaining('tidak akan mengambil posisi pengguna'),
       findsOneWidget,
     );
   });
 
-  testWidgets('menampilkan keadaan GPS mati dan tombol pengaturan',
-      (tester) async {
+  testWidgets('menampilkan keadaan GPS mati dan tombol pengaturan', (
+    tester,
+  ) async {
     final service = GnssService(
       mode: GnssSourceMode.hardware,
-      nativeStateReader: () async => const GnssNativeState(
-        hasPermission: true,
-        isGpsEnabled: false,
-      ),
+      nativeStateReader: () async =>
+          const GnssNativeState(hasPermission: true, isGpsEnabled: false),
     );
     addTearDown(service.dispose);
 
@@ -64,22 +58,18 @@ void main() {
     expect(find.text('Buka Pengaturan Lokasi'), findsOneWidget);
   });
 
-  testWidgets('menampilkan siap dan memanggil callback lanjut',
-      (tester) async {
+  testWidgets('menampilkan siap dan memanggil callback lanjut', (tester) async {
     var continued = false;
     final service = GnssService(
       mode: GnssSourceMode.hardware,
-      nativeStateReader: () async => const GnssNativeState(
-        hasPermission: true,
-        isGpsEnabled: true,
-      ),
+      nativeStateReader: () async =>
+          const GnssNativeState(hasPermission: true, isGpsEnabled: true),
     );
     addTearDown(service.dispose);
 
-    await tester.pumpWidget(wrapScreen(
-      service,
-      onContinue: () => continued = true,
-    ));
+    await tester.pumpWidget(
+      wrapScreen(service, onContinue: () => continued = true),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Lokasi siap'), findsOneWidget);
@@ -91,8 +81,9 @@ void main() {
     expect(continued, isTrue);
   });
 
-  testWidgets('native tidak tersedia menampilkan galat dan retry',
-      (tester) async {
+  testWidgets('native tidak tersedia menampilkan galat dan retry', (
+    tester,
+  ) async {
     final service = GnssService(
       mode: GnssSourceMode.hardware,
       nativeStateReader: () async => null,
@@ -107,14 +98,13 @@ void main() {
     expect(find.text('Buka Pengaturan Aplikasi'), findsOneWidget);
   });
 
-  testWidgets('permintaan izin ditolak tetap menampilkan pengaturan',
-      (tester) async {
+  testWidgets('permintaan izin ditolak tetap menampilkan pengaturan', (
+    tester,
+  ) async {
     final service = GnssService(
       mode: GnssSourceMode.hardware,
-      nativeStateReader: () async => const GnssNativeState(
-        hasPermission: false,
-        isGpsEnabled: true,
-      ),
+      nativeStateReader: () async =>
+          const GnssNativeState(hasPermission: false, isGpsEnabled: true),
     );
     addTearDown(service.dispose);
 

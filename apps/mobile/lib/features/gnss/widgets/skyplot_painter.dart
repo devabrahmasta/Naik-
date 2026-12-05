@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:geo_core/geo_core.dart';
 import 'package:hikenav_mobile/core/theme/app_theme.dart';
@@ -163,10 +164,7 @@ class SkyplotPainter extends CustomPainter {
           canvas,
           sat.displayId,
           Offset(pos.dx, pos.dy + 14),
-          AppTypography.caption.copyWith(
-            fontSize: 9.5,
-            color: AppColors.ink2,
-          ),
+          AppTypography.caption.copyWith(fontSize: 9.5, color: AppColors.ink2),
         );
       }
     }
@@ -183,12 +181,7 @@ class SkyplotPainter extends CustomPainter {
     };
   }
 
-  void _drawLabel(
-    Canvas canvas,
-    String text,
-    Offset center,
-    TextStyle style,
-  ) {
+  void _drawLabel(Canvas canvas, String text, Offset center, TextStyle style) {
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,

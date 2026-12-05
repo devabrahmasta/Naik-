@@ -1,5 +1,6 @@
 import 'dart:async';
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -9,14 +10,10 @@ import 'offline_package_manager.dart';
 class PackageDownloadScreen extends StatefulWidget {
   final OfflinePackageManifest manifest;
 
-  const PackageDownloadScreen({
-    super.key,
-    required this.manifest,
-  });
+  const PackageDownloadScreen({super.key, required this.manifest});
 
   @override
-  State<PackageDownloadScreen> createState() =>
-      _PackageDownloadScreenState();
+  State<PackageDownloadScreen> createState() => _PackageDownloadScreenState();
 }
 
 class _PackageDownloadScreenState extends State<PackageDownloadScreen> {
@@ -123,14 +120,10 @@ class _PackageDownloadScreenState extends State<PackageDownloadScreen> {
   @override
   Widget build(BuildContext context) {
     final isReady = _state.status == OfflinePackageStatus.ready;
-    final canDownload = !_checking &&
-        !_isDownloading &&
-        !isReady;
+    final canDownload = !_checking && !_isDownloading && !isReady;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Unduh Paket'),
-      ),
+      appBar: AppBar(title: const Text('Unduh Paket')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -160,20 +153,14 @@ class _PackageDownloadScreenState extends State<PackageDownloadScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text(
-                    widget.manifest.areaName,
-                    style: AppTypography.title,
-                  ),
+                  Text(widget.manifest.areaName, style: AppTypography.title),
                   const SizedBox(height: 8),
                   Text(
                     'Ukuran paket: ${widget.manifest.estimatedSizeLabel}',
                     style: AppTypography.body,
                   ),
                   const SizedBox(height: 12),
-                  Text(
-                    'Daftar isi',
-                    style: AppTypography.label,
-                  ),
+                  Text('Daftar isi', style: AppTypography.label),
                   const SizedBox(height: 8),
                   for (final file in widget.manifest.files)
                     Padding(
@@ -200,25 +187,18 @@ class _PackageDownloadScreenState extends State<PackageDownloadScreen> {
                   Text(
                     _statusTitle,
                     style: AppTypography.label.copyWith(
-                      color: isReady
-                          ? AppColors.primaryText
-                          : AppColors.ink,
+                      color: isReady ? AppColors.primaryText : AppColors.ink,
                     ),
                   ),
                   if (_state.message != null &&
                       _state.status != OfflinePackageStatus.ready) ...[
                     const SizedBox(height: 6),
-                    Text(
-                      _state.message!,
-                      style: AppTypography.caption,
-                    ),
+                    Text(_state.message!, style: AppTypography.caption),
                   ],
                   if (_isDownloading) ...[
                     const SizedBox(height: 16),
                     LinearProgressIndicator(
-                      value: _state.progress == 0
-                          ? null
-                          : _state.progress,
+                      value: _state.progress == 0 ? null : _state.progress,
                       minHeight: 8,
                       borderRadius: BorderRadius.circular(999),
                       color: AppColors.primary,

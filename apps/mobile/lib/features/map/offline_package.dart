@@ -27,12 +27,12 @@ class OfflinePackageFile {
   }
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'type': type,
-        'sizeBytes': sizeBytes,
-        'sha256': sha256,
-        'url': url,
-      };
+    'name': name,
+    'type': type,
+    'sizeBytes': sizeBytes,
+    'sha256': sha256,
+    'url': url,
+  };
 }
 
 class OfflinePackageManifest {
@@ -54,8 +54,11 @@ class OfflinePackageManifest {
 
   factory OfflinePackageManifest.fromJson(Map<String, dynamic> json) {
     final files = (json['files'] as List<dynamic>)
-        .map((item) =>
-            OfflinePackageFile.fromJson(Map<String, dynamic>.from(item as Map)))
+        .map(
+          (item) => OfflinePackageFile.fromJson(
+            Map<String, dynamic>.from(item as Map),
+          ),
+        )
         .toList(growable: false);
     return OfflinePackageManifest(
       packageId: json['packageId'] as String,
@@ -68,13 +71,13 @@ class OfflinePackageManifest {
   }
 
   Map<String, dynamic> toJson() => {
-        'packageId': packageId,
-        'routeId': routeId,
-        'areaName': areaName,
-        'version': version,
-        'estimatedBytes': estimatedBytes,
-        'files': files.map((file) => file.toJson()).toList(),
-      };
+    'packageId': packageId,
+    'routeId': routeId,
+    'areaName': areaName,
+    'version': version,
+    'estimatedBytes': estimatedBytes,
+    'files': files.map((file) => file.toJson()).toList(),
+  };
 
   String get estimatedSizeLabel => formatBytes(estimatedBytes);
 
@@ -99,9 +102,7 @@ class OfflinePackageManifest {
     if (name.isEmpty || name.contains('/') || name.contains('\\')) {
       return false;
     }
-    return !name.startsWith('.') &&
-        name != '.' &&
-        name != '..';
+    return !name.startsWith('.') && name != '.' && name != '..';
   }
 
   static String formatBytes(int bytes) {
@@ -140,10 +141,10 @@ class OfflinePackageState {
   });
 
   const OfflinePackageState.initial()
-      : status = OfflinePackageStatus.notDownloaded,
-        downloadedBytes = 0,
-        totalBytes = 0,
-        message = null;
+    : status = OfflinePackageStatus.notDownloaded,
+      downloadedBytes = 0,
+      totalBytes = 0,
+      message = null;
 
   double get progress =>
       totalBytes <= 0 ? 0 : (downloadedBytes / totalBytes).clamp(0.0, 1.0);
@@ -172,14 +173,14 @@ Future<bool> isPackageReady(
   );
   if (!await packageDir.exists()) return false;
 
-  final manifestFile =
-      File('${packageDir.path}/package_manifest.json');
+  final manifestFile = File('${packageDir.path}/package_manifest.json');
   if (!await manifestFile.exists()) return false;
 
   try {
     final stored = jsonDecode(await manifestFile.readAsString());
-    final storedManifest =
-        OfflinePackageManifest.fromJson(Map<String, dynamic>.from(stored as Map));
+    final storedManifest = OfflinePackageManifest.fromJson(
+      Map<String, dynamic>.from(stored as Map),
+    );
     if (storedManifest.packageId != manifest.packageId ||
         storedManifest.version != manifest.version) {
       return false;

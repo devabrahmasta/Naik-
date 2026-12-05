@@ -1,5 +1,6 @@
 import 'dart:async';
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geo_core/geo_core.dart';
@@ -74,14 +75,13 @@ void main() {
   }
 
   group('US-01 GnssStatusScreen states', () {
-    testWidgets('menampilkan state izin lokasi ditolak dengan tombol aksi',
-        (tester) async {
+    testWidgets('menampilkan state izin lokasi ditolak dengan tombol aksi', (
+      tester,
+    ) async {
       final service = GnssService(
         mode: GnssSourceMode.hardware,
-        nativeStateReader: () async => const GnssNativeState(
-          hasPermission: false,
-          isGpsEnabled: true,
-        ),
+        nativeStateReader: () async =>
+            const GnssNativeState(hasPermission: false, isGpsEnabled: true),
       );
       addTearDown(service.dispose);
 
@@ -93,146 +93,150 @@ void main() {
       expect(find.text('Buka Pengaturan Aplikasi'), findsOneWidget);
     });
 
-    testWidgets('menampilkan state GPS mati dengan tombol ke pengaturan lokasi',
-        (tester) async {
-      final service = GnssService(
-        mode: GnssSourceMode.hardware,
-        nativeStateReader: () async => const GnssNativeState(
-          hasPermission: true,
-          isGpsEnabled: false,
-        ),
-      );
-      addTearDown(service.dispose);
+    testWidgets(
+      'menampilkan state GPS mati dengan tombol ke pengaturan lokasi',
+      (tester) async {
+        final service = GnssService(
+          mode: GnssSourceMode.hardware,
+          nativeStateReader: () async =>
+              const GnssNativeState(hasPermission: true, isGpsEnabled: false),
+        );
+        addTearDown(service.dispose);
 
-      await tester.pumpWidget(wrapScreen(service));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(wrapScreen(service));
+        await tester.pumpAndSettle();
 
-      expect(find.text('GPS perangkat mati'), findsOneWidget);
-      expect(find.text('Buka Pengaturan Lokasi'), findsOneWidget);
-      expect(find.text('Periksa Ulang'), findsOneWidget);
-    });
-
-    testWidgets('menampilkan "Mencari satelit" saat siap tetapi belum ada fix',
-        (tester) async {
-      final fixController = StreamController<GnssFix>.broadcast();
-      final statusController = StreamController<GnssStatusSnapshot>.broadcast();
-      addTearDown(() async {
-        await fixController.close();
-        await statusController.close();
-      });
-
-      final service = GnssService(
-        mode: GnssSourceMode.hardware,
-        nativeStateReader: () async => const GnssNativeState(
-          hasPermission: true,
-          isGpsEnabled: true,
-        ),
-        customFixStream: fixController.stream,
-        customStatusStream: statusController.stream,
-      );
-      addTearDown(service.dispose);
-
-      await tester.pumpWidget(wrapScreen(service));
-      await tester.pump(const Duration(milliseconds: 50));
-
-      expect(find.text('Mencari satelit'), findsOneWidget);
-      expect(find.text('Buka Pengaturan Lokasi'), findsOneWidget);
-    });
+        expect(find.text('GPS perangkat mati'), findsOneWidget);
+        expect(find.text('Buka Pengaturan Lokasi'), findsOneWidget);
+        expect(find.text('Periksa Ulang'), findsOneWidget);
+      },
+    );
 
     testWidgets(
-        'menampilkan satelit terpakai/terlihat, konstelasi, C/N0, akurasi, dan skyplot saat aktif',
-        (tester) async {
-      final fixController = StreamController<GnssFix>.broadcast();
-      final statusController = StreamController<GnssStatusSnapshot>.broadcast();
-      addTearDown(() async {
-        await fixController.close();
-        await statusController.close();
-      });
+      'menampilkan "Mencari satelit" saat siap tetapi belum ada fix',
+      (tester) async {
+        final fixController = StreamController<GnssFix>.broadcast();
+        final statusController =
+            StreamController<GnssStatusSnapshot>.broadcast();
+        addTearDown(() async {
+          await fixController.close();
+          await statusController.close();
+        });
 
-      final service = GnssService(
-        mode: GnssSourceMode.hardware,
-        nativeStateReader: () async => const GnssNativeState(
-          hasPermission: true,
-          isGpsEnabled: true,
-        ),
-        customFixStream: fixController.stream,
-        customStatusStream: statusController.stream,
-      );
-      addTearDown(service.dispose);
+        final service = GnssService(
+          mode: GnssSourceMode.hardware,
+          nativeStateReader: () async =>
+              const GnssNativeState(hasPermission: true, isGpsEnabled: true),
+          customFixStream: fixController.stream,
+          customStatusStream: statusController.stream,
+        );
+        addTearDown(service.dispose);
 
-      await tester.pumpWidget(wrapScreen(service));
-      await tester.pump();
+        await tester.pumpWidget(wrapScreen(service));
+        await tester.pump(const Duration(milliseconds: 50));
 
-      fixController.add(sampleFix(accuracy: 8.5));
-      statusController.add(sampleSnapshot());
-      await tester.pump();
-
-      expect(find.text('Sinyal kuat dan siap'), findsOneWidget);
-      expect(find.text('2 / 3'), findsOneWidget);
-      expect(find.text('8.5 m'), findsOneWidget);
-      expect(find.text('35.2 dB-Hz'), findsOneWidget);
-      expect(find.text('GPS: 1'), findsOneWidget);
-      expect(find.text('GLONASS: 1'), findsOneWidget);
-      expect(find.text('Galileo: 1'), findsOneWidget);
-      expect(find.text('G12'), findsOneWidget);
-      expect(find.text('Skyplot satelit'), findsOneWidget);
-      expect(find.byType(CustomPaint), findsWidgets);
-    });
-
-    testWidgets('menampilkan peringatan "Sinyal GPS lemah" bila akurasi > 30 m',
-        (tester) async {
-      final fixController = StreamController<GnssFix>.broadcast();
-      final statusController = StreamController<GnssStatusSnapshot>.broadcast();
-      addTearDown(() async {
-        await fixController.close();
-        await statusController.close();
-      });
-
-      final service = GnssService(
-        mode: GnssSourceMode.hardware,
-        nativeStateReader: () async => const GnssNativeState(
-          hasPermission: true,
-          isGpsEnabled: true,
-        ),
-        customFixStream: fixController.stream,
-        customStatusStream: statusController.stream,
-      );
-      addTearDown(service.dispose);
-
-      await tester.pumpWidget(wrapScreen(service));
-      await tester.pump();
-
-      fixController.add(sampleFix(accuracy: 42.0));
-      await tester.pump();
-
-      expect(find.text('Sinyal GPS lemah'), findsOneWidget);
-    });
+        expect(find.text('Mencari satelit'), findsOneWidget);
+        expect(find.text('Buka Pengaturan Lokasi'), findsOneWidget);
+      },
+    );
 
     testWidgets(
-        'state error menawarkan tombol Gunakan Simulasi dan beralih ke mode replay',
-        (tester) async {
-      final service = GnssService(
-        mode: GnssSourceMode.hardware,
-        nativeStateReader: () async => null,
-      );
-      addTearDown(service.dispose);
+      'menampilkan satelit terpakai/terlihat, konstelasi, C/N0, akurasi, dan skyplot saat aktif',
+      (tester) async {
+        final fixController = StreamController<GnssFix>.broadcast();
+        final statusController =
+            StreamController<GnssStatusSnapshot>.broadcast();
+        addTearDown(() async {
+          await fixController.close();
+          await statusController.close();
+        });
 
-      await tester.pumpWidget(wrapScreen(service));
-      await tester.pumpAndSettle();
+        final service = GnssService(
+          mode: GnssSourceMode.hardware,
+          nativeStateReader: () async =>
+              const GnssNativeState(hasPermission: true, isGpsEnabled: true),
+          customFixStream: fixController.stream,
+          customStatusStream: statusController.stream,
+        );
+        addTearDown(service.dispose);
 
-      expect(find.text('Sensor GNSS tidak tersedia'), findsOneWidget);
-      await tester.tap(find.text('Gunakan Simulasi'));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 3));
+        await tester.pumpWidget(wrapScreen(service));
+        await tester.pump();
 
-      expect(service.mode, equals(GnssSourceMode.replay));
-      expect(find.text('9 / 12'), findsOneWidget);
-    });
+        fixController.add(sampleFix(accuracy: 8.5));
+        statusController.add(sampleSnapshot());
+        await tester.pump();
+
+        expect(find.text('Sinyal kuat dan siap'), findsOneWidget);
+        expect(find.text('2 / 3'), findsOneWidget);
+        expect(find.text('8.5 m'), findsOneWidget);
+        expect(find.text('35.2 dB-Hz'), findsOneWidget);
+        expect(find.text('GPS: 1'), findsOneWidget);
+        expect(find.text('GLONASS: 1'), findsOneWidget);
+        expect(find.text('Galileo: 1'), findsOneWidget);
+        expect(find.text('G12'), findsOneWidget);
+        expect(find.text('Skyplot satelit'), findsOneWidget);
+        expect(find.byType(CustomPaint), findsWidgets);
+      },
+    );
+
+    testWidgets(
+      'menampilkan peringatan "Sinyal GPS lemah" bila akurasi > 30 m',
+      (tester) async {
+        final fixController = StreamController<GnssFix>.broadcast();
+        final statusController =
+            StreamController<GnssStatusSnapshot>.broadcast();
+        addTearDown(() async {
+          await fixController.close();
+          await statusController.close();
+        });
+
+        final service = GnssService(
+          mode: GnssSourceMode.hardware,
+          nativeStateReader: () async =>
+              const GnssNativeState(hasPermission: true, isGpsEnabled: true),
+          customFixStream: fixController.stream,
+          customStatusStream: statusController.stream,
+        );
+        addTearDown(service.dispose);
+
+        await tester.pumpWidget(wrapScreen(service));
+        await tester.pump();
+
+        fixController.add(sampleFix(accuracy: 42.0));
+        await tester.pump();
+
+        expect(find.text('Sinyal GPS lemah'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'state error menawarkan tombol Gunakan Simulasi dan beralih ke mode replay',
+      (tester) async {
+        final service = GnssService(
+          mode: GnssSourceMode.hardware,
+          nativeStateReader: () async => null,
+        );
+        addTearDown(service.dispose);
+
+        await tester.pumpWidget(wrapScreen(service));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Sensor GNSS tidak tersedia'), findsOneWidget);
+        await tester.tap(find.text('Gunakan Simulasi'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 3));
+
+        expect(service.mode, equals(GnssSourceMode.replay));
+        expect(find.text('9 / 12'), findsOneWidget);
+      },
+    );
   });
 
   group('US-01 Responsiveness & Text Scaling (R-03)', () {
-    testWidgets('tidak overflow di ponsel sempit 360dp dengan textScale 2.0',
-        (tester) async {
+    testWidgets('tidak overflow di ponsel sempit 360dp dengan textScale 2.0', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -247,10 +251,8 @@ void main() {
 
       final service = GnssService(
         mode: GnssSourceMode.hardware,
-        nativeStateReader: () async => const GnssNativeState(
-          hasPermission: true,
-          isGpsEnabled: true,
-        ),
+        nativeStateReader: () async =>
+            const GnssNativeState(hasPermission: true, isGpsEnabled: true),
         customFixStream: fixController.stream,
         customStatusStream: statusController.stream,
       );
@@ -268,43 +270,42 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('reflow ke tata letak 2 kolom di layar lebar 800x600 tanpa overflow',
-        (tester) async {
-      tester.view.physicalSize = const Size(800, 600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets(
+      'reflow ke tata letak 2 kolom di layar lebar 800x600 tanpa overflow',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      final fixController = StreamController<GnssFix>.broadcast();
-      final statusController = StreamController<GnssStatusSnapshot>.broadcast();
-      addTearDown(() async {
-        await fixController.close();
-        await statusController.close();
-      });
+        final fixController = StreamController<GnssFix>.broadcast();
+        final statusController =
+            StreamController<GnssStatusSnapshot>.broadcast();
+        addTearDown(() async {
+          await fixController.close();
+          await statusController.close();
+        });
 
-      final service = GnssService(
-        mode: GnssSourceMode.hardware,
-        nativeStateReader: () async => const GnssNativeState(
-          hasPermission: true,
-          isGpsEnabled: true,
-        ),
-        customFixStream: fixController.stream,
-        customStatusStream: statusController.stream,
-      );
-      addTearDown(service.dispose);
+        final service = GnssService(
+          mode: GnssSourceMode.hardware,
+          nativeStateReader: () async =>
+              const GnssNativeState(hasPermission: true, isGpsEnabled: true),
+          customFixStream: fixController.stream,
+          customStatusStream: statusController.stream,
+        );
+        addTearDown(service.dispose);
 
-      await tester.pumpWidget(
-        wrapScreen(service, width: 800, height: 600),
-      );
-      await tester.pump();
+        await tester.pumpWidget(wrapScreen(service, width: 800, height: 600));
+        await tester.pump();
 
-      fixController.add(sampleFix());
-      statusController.add(sampleSnapshot());
-      await tester.pump();
+        fixController.add(sampleFix());
+        statusController.add(sampleSnapshot());
+        await tester.pump();
 
-      expect(tester.takeException(), isNull);
-      expect(find.text('Skyplot satelit'), findsOneWidget);
-      expect(find.text('Rincian satelit dan C/N0'), findsOneWidget);
-    });
+        expect(tester.takeException(), isNull);
+        expect(find.text('Skyplot satelit'), findsOneWidget);
+        expect(find.text('Rincian satelit dan C/N0'), findsOneWidget);
+      },
+    );
   });
 }

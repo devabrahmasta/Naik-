@@ -2,13 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:geo_core/geo_core.dart';
 
 /// Tingkat akurasi sensor magnetometer Android (US-11).
-enum CompassAccuracy {
-  high,
-  medium,
-  low,
-  unreliable,
-  unavailable,
-}
+enum CompassAccuracy { high, medium, low, unreliable, unavailable }
 
 /// Data pembacaan kompas beserta metadata sensor & akurasinya (US-11).
 class CompassReading {
@@ -226,7 +220,9 @@ class GnssChannel {
       );
       if (raw == null || raw.isEmpty) return const [];
       return raw
-          .map((item) => GnssFix.fromMap(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) => GnssFix.fromMap(Map<String, dynamic>.from(item as Map)),
+          )
           .toList(growable: false);
     } on MissingPluginException {
       return const [];

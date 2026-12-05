@@ -26,10 +26,7 @@ class GnssReadiness {
   final GnssReadinessState state;
   final String? message;
 
-  const GnssReadiness({
-    required this.state,
-    this.message,
-  });
+  const GnssReadiness({required this.state, this.message});
 
   bool get isReady => state == GnssReadinessState.ready;
 }
@@ -66,20 +63,17 @@ class GnssService {
   bool _foregroundTrackingStarted = false;
   CompassReading? _latestCompassReading;
 
-  GnssReadiness _currentReadiness =
-      const GnssReadiness(state: GnssReadinessState.checking);
+  GnssReadiness _currentReadiness = const GnssReadiness(
+    state: GnssReadinessState.checking,
+  );
 
   GnssService({
-    GnssSourceMode mode = GnssSourceMode.hardware,
-    Future<GnssNativeState?> Function()? nativeStateReader,
-    Stream<GnssFix>? customFixStream,
-    Stream<GnssStatusSnapshot>? customStatusStream,
-    Stream<CompassReading>? customCompassReadingStream,
-  }) : _mode = mode,
-       _nativeStateReader = nativeStateReader,
-       _customFixStream = customFixStream,
-       _customStatusStream = customStatusStream,
-       _customCompassReadingStream = customCompassReadingStream;
+    this._mode = GnssSourceMode.hardware,
+    this._nativeStateReader,
+    this._customFixStream,
+    this._customStatusStream,
+    this._customCompassReadingStream,
+  });
 
   GnssSourceMode get mode => _mode;
 
@@ -333,16 +327,14 @@ class GnssService {
   // Replay Mode (testing tanpa hardware)
   // ---------------------------------------------------------------------------
   void _startReplay() {
-    _replayFixSubscription = ReplayGnssSource.defaultTrack().listen(
-      (fix) {
-        if (!_fixController.isClosed) _fixController.add(fix);
-      },
-    );
-    _replayStatusSubscription = ReplayGnssSource.defaultStatusStream().listen(
-      (snapshot) {
-        if (!_statusController.isClosed) _statusController.add(snapshot);
-      },
-    );
+    _replayFixSubscription = ReplayGnssSource.defaultTrack().listen((fix) {
+      if (!_fixController.isClosed) _fixController.add(fix);
+    });
+    _replayStatusSubscription = ReplayGnssSource.defaultStatusStream().listen((
+      snapshot,
+    ) {
+      if (!_statusController.isClosed) _statusController.add(snapshot);
+    });
     _replayCompassSubscription = ReplayGnssSource.defaultCompassStream().listen(
       _emitCompassReading,
     );
@@ -369,7 +361,9 @@ class ReplayGnssSource {
 
       Duration delay = const Duration(milliseconds: 50);
       if (useRealTimings && index > 0) {
-        final gap = fixes[index].timestamp.difference(fixes[index - 1].timestamp);
+        final gap = fixes[index].timestamp.difference(
+          fixes[index - 1].timestamp,
+        );
         delay = gap.isNegative || gap.inMilliseconds > 10000
             ? const Duration(seconds: 2)
             : gap;
@@ -601,17 +595,19 @@ class ReplayGnssSource {
       final cols = line.trim().split(',');
       if (cols.length < 9) continue;
       try {
-        fixes.add(GnssFix(
-          timestamp: DateTime.fromMillisecondsSinceEpoch(int.parse(cols[0])),
-          latitude: double.parse(cols[1]),
-          longitude: double.parse(cols[2]),
-          altitude: double.parse(cols[3]),
-          accuracy: double.parse(cols[4]),
-          speed: double.parse(cols[5]),
-          bearing: double.parse(cols[6]),
-          satellitesUsed: int.parse(cols[7]),
-          satellitesVisible: int.parse(cols[8]),
-        ));
+        fixes.add(
+          GnssFix(
+            timestamp: DateTime.fromMillisecondsSinceEpoch(int.parse(cols[0])),
+            latitude: double.parse(cols[1]),
+            longitude: double.parse(cols[2]),
+            altitude: double.parse(cols[3]),
+            accuracy: double.parse(cols[4]),
+            speed: double.parse(cols[5]),
+            bearing: double.parse(cols[6]),
+            satellitesUsed: int.parse(cols[7]),
+            satellitesVisible: int.parse(cols[8]),
+          ),
+        );
       } catch (_) {
         continue;
       }

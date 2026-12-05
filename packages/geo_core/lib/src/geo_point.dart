@@ -3,8 +3,9 @@ class GeoPoint {
   final double lat;
   final double lon;
   final double? ele;
+  final DateTime? time;
 
-  const GeoPoint(this.lat, this.lon, [this.ele]);
+  const GeoPoint(this.lat, this.lon, [this.ele, this.time]);
 
   @override
   String toString() => 'GeoPoint($lat, $lon, $ele)';

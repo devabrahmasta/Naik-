@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:xml/xml.dart';
 
 import 'geo_point.dart';
@@ -9,6 +11,100 @@ class Route {
   final List<List<GeoPoint>> segments;
 
   const Route(this.name, this.segments);
+}
+
+/// Ringkasan route GPX yang aman dipakai untuk katalog lokal.
+class RouteSummary {
+  final int pointCount;
+  final int segmentCount;
+  final double distanceMeters;
+  final double? minElevation;
+  final double? maxElevation;
+  final DateTime? startTime;
+  final DateTime? endTime;
+
+  const RouteSummary({
+    required this.pointCount,
+    required this.segmentCount,
+    required this.distanceMeters,
+    this.minElevation,
+    this.maxElevation,
+    this.startTime,
+    this.endTime,
+  });
+}
+
+/// Builds a route summary without throwing for routes without time/elevation.
+RouteSummary buildRouteSummary(Route route) {
+  var pointCount = 0;
+  var distanceMeters = 0.0;
+  double? minElevation;
+  double? maxElevation;
+  DateTime? startTime;
+  DateTime? endTime;
+
+  for (final segment in route.segments) {
+    pointCount += segment.length;
+    for (var i = 0; i < segment.length; i++) {
+      final point = segment[i];
+
+      if (point.ele != null) {
+        minElevation = minElevation == null
+            ? point.ele
+            : math.min(minElevation, point.ele!);
+        maxElevation = maxElevation == null
+            ? point.ele
+            : math.max(maxElevation, point.ele!);
+      }
+
+      if (point.time != null) {
+        if (startTime == null || point.time!.isBefore(startTime)) {
+          startTime = point.time;
+        }
+        if (endTime == null || point.time!.isAfter(endTime)) {
+          endTime = point.time;
+        }
+      }
+
+      if (i > 0) {
+        distanceMeters += _haversineMeters(
+          segment[i - 1].lat,
+          segment[i - 1].lon,
+          point.lat,
+          point.lon,
+        );
+      }
+    }
+  }
+
+  return RouteSummary(
+    pointCount: pointCount,
+    segmentCount: route.segments.length,
+    distanceMeters: distanceMeters,
+    minElevation: minElevation,
+    maxElevation: maxElevation,
+    startTime: startTime,
+    endTime: endTime,
+  );
+}
+
+double _haversineMeters(double lat1, double lon1, double lat2, double lon2) {
+  const earthRadiusMeters = 6371000.0;
+  final phi1 = lat1 * math.pi / 180;
+  final phi2 = lat2 * math.pi / 180;
+  final deltaPhi = (lat2 - lat1) * math.pi / 180;
+  final deltaLambda = (lon2 - lon1) * math.pi / 180;
+  final haversine =
+      math.sin(deltaPhi / 2) * math.sin(deltaPhi / 2) +
+      math.cos(phi1) *
+          math.cos(phi2) *
+          math.sin(deltaLambda / 2) *
+          math.sin(deltaLambda / 2);
+  final distance =
+      2 *
+      earthRadiusMeters *
+      math.atan2(math.sqrt(haversine), math.sqrt(1 - haversine));
+  return distance;
 }
 
 sealed class GpxResult {
@@ -81,8 +177,18 @@ GpxResult parseGpx(String text) {
         return GpxError('Koordinat titik ke-$n tidak valid.');
       }
       final ele = double.tryParse(
-          el.getElement('ele', namespaceUri: '*')?.innerText.trim() ?? '');
-      points.add(GeoPoint(lat, lon, ele != null && ele.isFinite ? ele : null));
+        el.getElement('ele', namespaceUri: '*')?.innerText.trim() ?? '',
+      );
+      final timeText = el
+          .getElement('time', namespaceUri: '*')
+          ?.innerText
+          .trim();
+      final time = timeText == null || timeText.isEmpty
+          ? null
+          : DateTime.tryParse(timeText)?.toUtc();
+      points.add(
+        GeoPoint(lat, lon, ele != null && ele.isFinite ? ele : null, time),
+      );
     }
     // A segment with < 2 points cannot form a line, so it adds nothing to L3.
     if (points.length >= 2) segments.add(points);

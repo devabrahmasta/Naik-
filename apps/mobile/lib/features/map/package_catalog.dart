@@ -151,6 +151,9 @@ class PackageCatalog extends ChangeNotifier {
     final response = await http
         .get(Uri.parse(catalogUrl))
         .timeout(const Duration(seconds: 15));
+    // 404 = tim belum mengunggah catalog.json ke rilis, bukan masalah
+    // internet. Dianggap katalog kosong supaya pesannya tepat.
+    if (response.statusCode == 404) return '{"packages": []}';
     if (response.statusCode != 200) {
       throw HttpException('HTTP ${response.statusCode}');
     }

@@ -185,20 +185,15 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
               initialZoom: route.isNotEmpty ? 14 : 12,
               minZoom: 12,
               maxZoom: 16,
+              // PRD US-02: tanpa paket offline, peta berupa kanvas polos.
+              // Tidak ada tile yang dimuat dari internet.
+              backgroundColor: AppColors.bg,
             ),
             children: [
               if (_mapPackage != null)
                 TileLayer(
                   tileProvider: _mapPackage!.provider,
                   minNativeZoom: 12,
-                  maxNativeZoom: 16,
-                )
-              else
-                // Cadangan bila paket offline belum ada: tile OSM dimuat
-                // hanya saat dilihat (tanpa unduh massal, sesuai kebijakan OSM).
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.hikenav.hikenav_mobile',
                   maxNativeZoom: 16,
                 ),
               if (route.isNotEmpty)
@@ -269,9 +264,9 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.wifi_rounded, size: 16, color: AppColors.ink2),
+                    Icon(Icons.map_outlined, size: 16, color: AppColors.ink2),
                     SizedBox(width: 6),
-                    Text('Peta online · butuh sinyal',
+                    Text('Peta offline belum diunduh',
                         style: AppTypography.caption),
                   ],
                 ),
@@ -365,6 +360,8 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
                 child: const Text('Buka Pengaturan Lokasi'),
               ),
             ),
+          // Atribusi hanya tampil bila tile OSM dari paket offline sedang dipakai.
+          if (_mapPackage != null)
           Positioned(
             left: 16,
             // Di layar Navigasi, 24 px bawah peta tertutup tepi sheet.

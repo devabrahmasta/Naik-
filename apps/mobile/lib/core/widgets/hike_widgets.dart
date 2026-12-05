@@ -22,6 +22,13 @@ class PhotoBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Gunung hasil impor GPX tidak punya foto: tampil kotak tonal + ikon.
+    if (photo.isEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: _placeholder(),
+      );
+    }
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: Image.asset(
@@ -37,18 +44,17 @@ class PhotoBox extends StatelessWidget {
                 duration: const Duration(milliseconds: 250),
                 child: child,
               ),
-        errorBuilder: (context, error, stack) => Container(
-          width: width,
-          height: height,
-          color: AppColors.tonal,
-          child: const Icon(
-            Icons.terrain_rounded,
-            color: AppColors.primaryText,
-          ),
-        ),
+        errorBuilder: (context, error, stack) => _placeholder(),
       ),
     );
   }
+
+  Widget _placeholder() => Container(
+    width: width,
+    height: height,
+    color: AppColors.tonal,
+    child: const Icon(Icons.terrain_rounded, color: AppColors.primaryText),
+  );
 }
 
 /// Tombol ikon bulat putih 48 dp dengan bayangan kartu.

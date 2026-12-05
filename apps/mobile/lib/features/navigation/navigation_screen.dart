@@ -11,7 +11,7 @@ import '../../core/platform/gnss_channel.dart';
 import '../../core/simulation/simulation.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/confirm_sheet.dart';
-import '../explore/catalog.dart';
+import '../route/catalog.dart';
 import '../gnss/gnss_service.dart';
 import '../gnss/widgets/compass_widget.dart';
 import '../history/summary_screen.dart';
@@ -31,7 +31,7 @@ import '../waypoint/waypoint_store.dart';
 
 /// Lokasi map.mbtiles paket jalur ini bila sudah diunduh (US-02, US-03).
 Future<String?> offlineMapPath(Trail? trail) async {
-  if (trail == null) return null;
+  if (trail == null || !trail.packageAvailable) return null;
   try {
     final docs = await getApplicationDocumentsDirectory();
     if (!await isPackageReady(docs, trail.package)) return null;
@@ -94,13 +94,11 @@ class _NavigationScreenState extends State<NavigationScreen> {
   void initState() {
     super.initState();
     _simulating = simulationMode.value && widget.gnssService == null;
-    // Di mode simulasi, jalur katalog diberi garis buatan supaya banner
-    // keluar jalur bisa dicoba. Di luar simulasi hanya GPX asli yang dipakai.
+    // Rute selalu dari GPX (PRD: GPX-only). Di mode simulasi, posisi buatan
+    // berjalan menyusuri rute GPX ini lalu menyimpang.
     _route = widget.routePoints.isNotEmpty
         ? widget.routePoints
-        : (_simulating && widget.trail != null
-              ? widget.trail!.simulatedRoute
-              : const []);
+        : (widget.trail?.points ?? const []);
     _ownsService = widget.gnssService == null;
     _service =
         widget.gnssService ??
@@ -180,20 +178,24 @@ class _NavigationScreenState extends State<NavigationScreen> {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
-  void _importGpx() {
-    pickGpxFile(context, (points) {
-      // Buka ulang navigasi dengan rute GPX. Rekaman yang sedang berjalan
-      // ditawarkan untuk dilanjutkan oleh sheet rekaman.
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => NavigationScreen(
-            routeName: widget.routeName,
-            routePoints: points,
-            trail: widget.trail,
-          ),
+  Future<void> _importGpx() async {
+    // GPX baru juga masuk katalog gunung (PRD US-05), lalu navigasi dibuka
+    // ulang dengan rute itu. Rekaman yang sedang berjalan ditawarkan untuk
+    // dilanjutkan oleh sheet rekaman.
+    final trail = await importGpxToCatalog(
+      context,
+      mountainName: widget.trail?.mountainName,
+    );
+    if (trail == null || !mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => NavigationScreen(
+          routeName: '${trail.mountainName} via ${trail.name}',
+          routePoints: trail.points,
+          trail: trail,
         ),
-      );
-    });
+      ),
+    );
   }
 
   @override
@@ -257,6 +259,28 @@ class _NavigationScreenState extends State<NavigationScreen> {
                 simulating: _simulating,
               ),
             ),
+            // PRD US-02: tanpa paket peta, posisi juga ditampilkan sebagai koordinat.
+            if (_offline == false && _lastFix != null)
+              Positioned(
+                left: 74, // sejajar pil status, di kanan tombol kembali
+                top: top + 68,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(999),
+                    boxShadow: AppShadows.card,
+                  ),
+                  child: Text(
+                    '${_lastFix!.latitude.toStringAsFixed(5)}, '
+                    '${_lastFix!.longitude.toStringAsFixed(5)}',
+                    style: AppTypography.caption,
+                  ),
+                ),
+              ),
             DraggableScrollableSheet(
               initialChildSize: _minSheet,
               minChildSize: _minSheet,
@@ -324,7 +348,7 @@ class _StatusBar extends StatelessWidget {
         : ('GPS ${f.accuracy.round()} m', true);
     final parts = [
       gps,
-      if (offline == false) 'Peta online',
+      if (offline == false) 'Tanpa peta',
       if (simulating) 'Simulasi',
     ];
     return Row(

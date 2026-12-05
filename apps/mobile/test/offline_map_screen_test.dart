@@ -2,6 +2,7 @@ import 'dart:async';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geo_core/geo_core.dart';
 import 'package:hikenav_mobile/core/platform/gnss_channel.dart';
@@ -53,8 +54,10 @@ void main() {
     await tester.pumpWidget(wrapScreen(service));
     await tester.pumpAndSettle();
 
-    expect(find.text('Peta online · butuh sinyal'), findsOneWidget);
-    expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
+    expect(find.text('Peta offline belum diunduh'), findsOneWidget);
+    expect(find.byType(TileLayer), findsNothing); // tidak ada tile online
+    // Tanpa peta, atribusi OSM tidak ditampilkan (ada di Pengaturan > Tentang).
+    expect(find.text('© OpenStreetMap contributors'), findsNothing);
   });
 
   testWidgets('menampilkan koordinat dan menolak fix mock', (tester) async {

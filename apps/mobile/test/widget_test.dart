@@ -4,9 +4,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geo_core/geo_core.dart';
+import 'package:hikenav_mobile/core/database/route_database.dart';
 import 'package:hikenav_mobile/core/platform/gnss_channel.dart';
 import 'package:hikenav_mobile/core/theme/app_theme.dart';
-import 'package:hikenav_mobile/features/explore/catalog.dart';
+import 'package:hikenav_mobile/features/route/catalog.dart';
 import 'package:hikenav_mobile/features/explore/explore_screen.dart';
 import 'package:hikenav_mobile/features/explore/mountain_detail_screen.dart';
 import 'package:hikenav_mobile/features/explore/trail_detail_screen.dart';
@@ -47,8 +48,38 @@ TrackingSessionSnapshot sampleHike() => TrackingSessionSnapshot(
   fixLogs: [for (var i = 0; i < 3; i++) LogRow(fixAt(i * 2), true)],
 );
 
+/// GPX kecil: [n] titik ke utara dari ([lat], [lon]), naik 10 m tiap titik.
+String sampleGpx(double lat, double lon, {int n = 5}) {
+  final points = [
+    for (var i = 0; i < n; i++)
+      '<trkpt lat="${lat + i * 0.001}" lon="$lon"><ele>${1800 + i * 10}</ele></trkpt>',
+  ].join();
+  return '<?xml version="1.0"?><gpx version="1.1" creator="tes">'
+      '<trk><trkseg>$points</trkseg></trk></gpx>';
+}
+
+/// Katalog lokal berisi dua gunung hasil "impor" (database di memori).
+Future<void> seedCatalog() async {
+  final db = MemoryRouteDatabase();
+  await db.insertRoute(
+    mountainName: 'Gunung Merbabu',
+    name: 'Jalur Selo',
+    gpx: sampleGpx(-7.49, 110.44),
+    importedAt: DateTime(2026, 12, 1),
+  );
+  await db.insertRoute(
+    mountainName: 'Gunung Sindoro',
+    name: 'Jalur Kledung',
+    gpx: sampleGpx(-7.30, 109.99),
+    importedAt: DateTime(2026, 12, 2),
+  );
+  catalog.database = db;
+  await catalog.load();
+}
+
 void main() {
-  setUp(() {
+  setUp(() async {
+    await seedCatalog();
     final view =
         TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
     view.physicalSize = const Size(390 * 3, 844 * 3);
@@ -140,7 +171,7 @@ void main() {
     await tester.pumpWidget(app(AppShell(loadHistory: () async => [])));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Merbabu'));
+    await tester.tap(find.text('Gunung Merbabu'));
     await tester.pumpAndSettle();
     expect(find.byType(MountainDetailScreen), findsOneWidget);
     expect(find.text('Pilih jalur'), findsOneWidget);
@@ -149,7 +180,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TrailDetailScreen), findsOneWidget);
     expect(find.text('Mulai'), findsOneWidget);
-    expect(find.text('Paket offline'), findsOneWidget);
+    // Belum ada paket untuk area ini: tidak ditawari unduhan.
+    expect(find.text('Paket offline'), findsNothing);
+    expect(
+      find.textContaining('Peta offline untuk area ini belum tersedia'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Jelajah: pencarian menyaring gunung', (tester) async {
@@ -181,7 +217,7 @@ void main() {
     await tester.pumpWidget(
       app(
         PrepareScreen(
-          trail: mountains.first.trails.first,
+          trail: catalog.mountainNamed('Gunung Merbabu')!.trails.first,
           gnssService: service,
           findMap: (_) async => null,
         ),
@@ -190,9 +226,9 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    // Loading GPS tampil, peta jatuh ke online, tombol masih mati.
+    // Loading GPS tampil, paket belum ada, tombol masih mati.
     expect(find.text('Mencari satelit…'), findsOneWidget);
-    expect(find.text('Peta online (butuh sinyal)'), findsOneWidget);
+    expect(find.text('Peta offline belum diunduh'), findsOneWidget);
     expect(find.text('Lengkapi daftar periksa (1/4)'), findsOneWidget);
 
     fixes.add(fixAt(0));

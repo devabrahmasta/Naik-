@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/hike_widgets.dart';
-import 'catalog.dart';
+import '../route/catalog.dart';
+import 'home_screen.dart';
 
-/// Kartu putih radius 20: foto 72 dp, nama, jarak/waktu/tanjakan, chip kesulitan.
+/// Kartu putih radius 20: ikon, nama jalur, ringkasan angka GPX, tanggal impor.
+/// Tanggal impor membantu memilih versi GPX yang lebih baru (PRD US-05).
 class TrailRow extends StatelessWidget {
   final Trail trail;
   final VoidCallback onTap;
@@ -32,7 +34,7 @@ class TrailRow extends StatelessWidget {
             padding: const EdgeInsets.all(10),
             child: Row(
               children: [
-                PhotoBox(photo: trail.photo, width: 72, height: 72, radius: 14),
+                const PhotoBox(photo: '', width: 72, height: 72, radius: 14),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -40,27 +42,11 @@ class TrailRow extends StatelessWidget {
                     children: [
                       Text(trail.name, style: AppTypography.headline),
                       const SizedBox(height: 2),
+                      Text(trailSummary(trail), style: AppTypography.caption),
+                      const SizedBox(height: 2),
                       Text(
-                        '${formatKm(trail.distanceKm)} km · ${trail.duration} · '
-                        '+${formatMeters(trail.ascentMeters)} m',
+                        'Diimpor ${formatDate(trail.importedAt)}',
                         style: AppTypography.caption,
-                      ),
-                      const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.tonal,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          trail.difficulty,
-                          style: AppTypography.caption.copyWith(
-                            color: AppColors.primaryText,
-                          ),
-                        ),
                       ),
                     ],
                   ),

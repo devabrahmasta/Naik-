@@ -36,6 +36,7 @@ class FixGating {
 
   GatingResult evaluate(GnssFix fix) {
     if (fix.isMock) {
+      _consecutiveVMaxRejections = 0;
       return const GatingResult.rejected(
         GatingStatus.rejectedMock,
         'Lokasi mock/palsu ditolak.',
@@ -43,6 +44,7 @@ class FixGating {
     }
 
     if (fix.accuracy > aMax) {
+      _consecutiveVMaxRejections = 0;
       return GatingResult.rejected(
         GatingStatus.rejectedAccuracy,
         'Akurasi (${fix.accuracy.toStringAsFixed(1)}m) melebihi batas A_max ($aMax m).',

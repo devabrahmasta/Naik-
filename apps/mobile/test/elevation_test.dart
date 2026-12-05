@@ -1,0 +1,160 @@
+import 'dart:typed_data';
+import 'dart:ui' show Size;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:geo_core/geo_core.dart';
+import 'package:hikenav_mobile/features/elevation/elevation_screen.dart';
+import 'package:hikenav_mobile/features/elevation/elevation_sources.dart';
+import 'package:hikenav_mobile/features/route/catalog.dart';
+import 'package:hikenav_mobile/main.dart';
+
+/// Jalur lurus ke utara sepanjang ±[km] km, naik [rise] m per titik (tiap ±111 m).
+Trail straightTrail({double km = 2.5, double? rise = 10}) {
+  final n = (km * 1000 / 111.2).round() + 1;
+  return Trail(
+    id: 1,
+    name: 'Jalur Uji',
+    mountainName: 'Gunung Uji',
+    importedAt: DateTime(2026, 12, 1),
+    points: [
+      for (var i = 0; i < n; i++)
+        GeoPoint(
+          -7.5 + i * 0.001,
+          110.4,
+          rise == null ? null : 1500 + i * rise,
+        ),
+    ],
+  );
+}
+
+/// Tile SRTM 1201×1201 berisi satu nilai ketinggian.
+List<int> flatTile(int meters) {
+  final data = ByteData(1201 * 1201 * 2);
+  for (var i = 0; i < 1201 * 1201; i++) {
+    data.setInt16(i * 2, meters); // SRTM big-endian
+  }
+  return data.buffer.asUint8List();
+}
+
+/// Ketinggian naik 100 m per 0,01° ke utara.
+class SlopeProvider implements ElevationProvider {
+  @override
+  double? elevationAt(double latitude, double longitude) =>
+      1000 + (latitude + 7.5) * 10000;
+}
+
+void main() {
+  test('nama berkas SRTM jadi sudut tile', () {
+    expect(hgtTileCorner('S08E110.hgt'), (south: -8.0, west: 110.0));
+    expect(hgtTileCorner('n07w001.HGT'), (south: 7.0, west: -1.0));
+    expect(hgtTileCorner('elevation.hgt'), isNull);
+  });
+
+  test('SrtmTiles membaca tile yang cocok, melewati yang salah', () {
+    final tiles = SrtmTiles.fromFiles({
+      'S08E110.hgt': flatTile(2000),
+      'S09E110.hgt': [1, 2, 3], // ukuran salah
+    })!;
+    expect(tiles.tiles.length, 1);
+    expect(tiles.elevationAt(-7.5, 110.4), 2000);
+    expect(tiles.elevationAt(-6.5, 110.4), isNull); // di luar tile
+  });
+
+  test('GpxElevation memakai titik GPX terdekat', () {
+    final gpx = GpxElevation(const [
+      GeoPoint(0, 0, 100),
+      GeoPoint(0.01, 0, 200),
+    ]);
+    expect(gpx.elevationAt(0.002, 0), 100);
+    expect(gpx.elevationAt(0.009, 0), 200);
+    expect(GpxElevation(const [GeoPoint(0, 0)]).isEmpty, isTrue);
+  });
+
+  test('ETA dibagi per kilometer, total sama dengan estimasi profil', () {
+    final result = buildProfile(straightTrail(), SlopeProvider());
+    expect(result.fromSrtm, isTrue);
+    final profile = result.profile!;
+    final sections = etaSections(profile);
+
+    expect(sections.length, 3); // 1 km + 1 km + sisa ±0,5 km
+    expect(sections.first.startKm, 0);
+    expect(sections.first.endKm, closeTo(1.0, 0.04));
+    final total = sections.fold<double>(0, (sum, s) => sum + s.seconds);
+    expect(total, closeTo(profile.estimatedTimeSeconds, 1));
+    // Rute terus naik: tidak ada turunan.
+    expect(sections.every((s) => s.descentMeters == 0), isTrue);
+  });
+
+  test('tanpa SRTM: profil dari GPX; GPX tanpa ele: tidak ada profil', () {
+    final withEle = buildProfile(straightTrail(), null);
+    expect(withEle.fromSrtm, isFalse);
+    expect(withEle.profile, isNotNull);
+
+    final noEle = buildProfile(straightTrail(rise: null), null);
+    expect(noEle.profile, isNull);
+  });
+
+  test('format ETA', () {
+    expect(formatEta(900), '15 mnt');
+    expect(formatEta(7200), '2 j');
+    expect(formatEta(8100), '2 j 15 mnt');
+  });
+
+  group('Layar profil elevasi', () {
+    setUp(() {
+      // Layar tinggi supaya seluruh isi ListView ikut dibangun.
+      final view =
+          TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
+      view.physicalSize = const Size(400 * 3, 2400 * 3);
+      view.devicePixelRatio = 3;
+    });
+
+    Future<void> show(
+      WidgetTester tester,
+      Trail trail,
+      ElevationProvider? srtm,
+    ) async {
+      await tester.pumpWidget(
+        HikeNavApp(
+          home: ElevationScreen(trail: trail, loadSrtm: (_) async => srtm),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('SRTM belum ada: pesan, tawaran unduh, profil dari GPX', (
+      tester,
+    ) async {
+      await show(tester, straightTrail(), null);
+      expect(find.text('Data ketinggian SRTM belum diunduh'), findsOneWidget);
+      expect(find.text('Unduh paket'), findsOneWidget);
+      expect(find.text('Sumber: ketinggian di berkas GPX'), findsOneWidget);
+      expect(find.text('Estimasi waktu (Tobler)'), findsOneWidget);
+
+      await tester.tap(find.text('Unduh paket'));
+      await tester.pumpAndSettle();
+      expect(find.text('Paket belum tersedia'), findsOneWidget);
+    });
+
+    testWidgets('GPX tanpa ketinggian dan tanpa SRTM: profil tidak tampil', (
+      tester,
+    ) async {
+      await show(tester, straightTrail(rise: null), null);
+      expect(find.textContaining('tidak berisi ketinggian'), findsOneWidget);
+      expect(find.text('Estimasi waktu (Tobler)'), findsNothing);
+    });
+
+    testWidgets('dengan SRTM: tanpa peringatan, naik/turun/min/max tampil', (
+      tester,
+    ) async {
+      await show(tester, straightTrail(), SlopeProvider());
+      expect(find.text('Data ketinggian SRTM belum diunduh'), findsNothing);
+      expect(find.text('Sumber: SRTM 1″'), findsOneWidget);
+      expect(find.text('Total naik'), findsOneWidget);
+      expect(find.text('Total turun'), findsOneWidget);
+      expect(find.text('Terendah'), findsOneWidget);
+      expect(find.text('Tertinggi'), findsOneWidget);
+      expect(find.text('Estimasi per kilometer'), findsOneWidget);
+    });
+  });
+}

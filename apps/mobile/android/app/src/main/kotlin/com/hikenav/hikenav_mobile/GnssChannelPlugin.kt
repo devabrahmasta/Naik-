@@ -2,8 +2,10 @@ package com.hikenav.hikenav_mobile
 
 import android.Manifest
 import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -14,6 +16,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -42,6 +45,7 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
         const val STATUS_CHANNEL_NAME = "com.hikenav/gnss_status_stream"
         const val COMPASS_CHANNEL_NAME = "com.hikenav/compass_stream"
         const val COMPASS_READING_CHANNEL_NAME = "com.hikenav/compass_reading_stream"
+        const val BATTERY_CHANNEL_NAME = "com.hikenav/battery_stream"
 
         private const val MIN_INTERVAL_MS = 2000L // L0 PRD: interval sampel 2 dtk
         private const val MIN_DISTANCE_M = 0f     // Semua fix dikirim; gating dilakukan di Dart/geo_core
@@ -337,6 +341,9 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
             "drainPendingTrackingFixes" -> {
                 result.success(TrackingService.drainPendingFixes(context))
             }
+            "getBatteryState" -> {
+                result.success(readBatteryState())
+            }
             else -> result.notImplemented()
         }
     }
@@ -382,6 +389,60 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
 
         override fun onCancel(arguments: Any?) {
             compassReadingEventSink = null
+        }
+    }
+
+    inner class BatteryStreamHandler : EventChannel.StreamHandler {
+        private var receiver: BroadcastReceiver? = null
+        private var lastLevel: Int? = null
+        private var lastCharging: Boolean? = null
+
+        override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+            if (events == null) return
+            emitBatteryState(readBatteryState(), events, force = true)
+
+            val batteryReceiver = object : BroadcastReceiver() {
+                override fun onReceive(ctx: Context?, intent: Intent?) {
+                    val state = readBatteryState(intent)
+                    emitBatteryState(state, events, force = false)
+                }
+            }
+            receiver = batteryReceiver
+            val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+            ContextCompat.registerReceiver(
+                context,
+                batteryReceiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+        }
+
+        override fun onCancel(arguments: Any?) {
+            receiver?.let {
+                try {
+                    context.unregisterReceiver(it)
+                } catch (_: IllegalArgumentException) {
+                    // Receiver sudah dilepas sebelumnya.
+                }
+            }
+            receiver = null
+            lastLevel = null
+            lastCharging = null
+        }
+
+        private fun emitBatteryState(
+            state: Map<String, Any>,
+            events: EventChannel.EventSink,
+            force: Boolean
+        ) {
+            val level = state["levelPercent"] as Int
+            val charging = state["isCharging"] as Boolean
+            if (!force && level == lastLevel && charging == lastCharging) return
+            lastLevel = level
+            lastCharging = charging
+            mainHandler.post {
+                events.success(state)
+            }
         }
     }
 
@@ -519,6 +580,41 @@ class GnssChannelPlugin(private val context: Context) : MethodChannel.MethodCall
 
     private fun isGpsEnabled(): Boolean {
         return locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+    }
+
+    private fun readBatteryState(batteryIntent: Intent? = null): Map<String, Any> {
+        val intent = batteryIntent ?: context.registerReceiver(
+            null,
+            IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        )
+        val batteryManager =
+            context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+
+        val rawLevel = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val rawScale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val levelPercent = if (rawLevel >= 0 && rawScale > 0) {
+            ((rawLevel * 100f) / rawScale).toInt().coerceIn(0, 100)
+        } else {
+            val capacity = batteryManager?.getIntProperty(
+                BatteryManager.BATTERY_PROPERTY_CAPACITY
+            ) ?: 100
+            if (capacity in 0..100) capacity else 100
+        }
+
+        val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val plugged = intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+        val isCharging = when (status) {
+            BatteryManager.BATTERY_STATUS_CHARGING -> true
+            BatteryManager.BATTERY_STATUS_FULL -> plugged != 0
+            BatteryManager.BATTERY_STATUS_DISCHARGING,
+            BatteryManager.BATTERY_STATUS_NOT_CHARGING -> false
+            else -> (plugged != 0) || (batteryManager?.isCharging ?: false)
+        }
+
+        return mapOf(
+            "levelPercent" to levelPercent,
+            "isCharging" to isCharging
+        )
     }
 
     private fun hasCompassSensors(): Boolean {

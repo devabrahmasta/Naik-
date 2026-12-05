@@ -1,8 +1,12 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:hikenav_mobile/core/platform/gnss_channel.dart';
 import 'package:hikenav_mobile/core/theme/app_theme.dart';
 import 'package:hikenav_mobile/core/widgets/confirm_sheet.dart';
 
+import 'low_battery_banner.dart';
 import 'tracking_controller.dart';
 import 'tracking_models.dart';
 
@@ -57,7 +61,7 @@ class TrackingBackGuard extends StatelessWidget {
 }
 
 /// Sheet kontrol & metrik perekaman jalur pendakian offline (US-04).
-class TrackingControlsSheet extends StatelessWidget {
+class TrackingControlsSheet extends StatefulWidget {
   final TrackingController controller;
   final String? routeName;
   final Widget? compassSlot;
@@ -70,6 +74,15 @@ class TrackingControlsSheet extends StatelessWidget {
   /// Isi tambahan di bagian bawah sheet (terlihat saat sheet ditarik ke atas).
   final Widget? extraSlot;
 
+  /// Override pembacaan baterai untuk unit/widget test deterministik.
+  final Future<BatteryState?> Function()? batteryReader;
+
+  /// Override aliran perubahan baterai untuk unit/widget test deterministik.
+  final Stream<BatteryState>? batteryStream;
+
+  /// Dipanggil saat visibilitas banner baterai rendah berubah (mis. untuk menyesuaikan tinggi sheet).
+  final ValueChanged<bool>? onLowBatteryVisibilityChanged;
+
   const TrackingControlsSheet({
     super.key,
     required this.controller,
@@ -78,6 +91,9 @@ class TrackingControlsSheet extends StatelessWidget {
     this.onCompleted,
     this.markAction,
     this.extraSlot,
+    this.batteryReader,
+    this.batteryStream,
+    this.onLowBatteryVisibilityChanged,
   });
 
   static String formatDuration(Duration duration) {
@@ -100,6 +116,78 @@ class TrackingControlsSheet extends StatelessWidget {
     return '${meters.round()} m';
   }
 
+  @override
+  State<TrackingControlsSheet> createState() => _TrackingControlsSheetState();
+}
+
+class _TrackingControlsSheetState extends State<TrackingControlsSheet> {
+  StreamSubscription<BatteryState>? _batterySub;
+  BatteryState? _battery;
+  bool _batteryBannerDismissed = false;
+  bool? _lastNotifiedBannerVisible;
+
+  @override
+  void initState() {
+    super.initState();
+    _initBatteryMonitoring();
+  }
+
+  @override
+  void didUpdateWidget(covariant TrackingControlsSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.batteryStream != widget.batteryStream ||
+        oldWidget.batteryReader != widget.batteryReader) {
+      unawaited(_batterySub?.cancel());
+      _batterySub = null;
+      _initBatteryMonitoring();
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_batterySub?.cancel());
+    super.dispose();
+  }
+
+  void _initBatteryMonitoring() {
+    final reader = widget.batteryReader ?? GnssChannel.getBatteryState;
+    reader().then(
+      (state) {
+        if (!mounted || state == null) return;
+        _applyBatteryState(state);
+      },
+      onError: (Object _) {},
+    );
+
+    final stream = widget.batteryStream ?? GnssChannel.batteryStream;
+    _batterySub = stream.listen(
+      (state) {
+        if (!mounted) return;
+        _applyBatteryState(state);
+      },
+      onError: (Object _) {},
+    );
+  }
+
+  void _applyBatteryState(BatteryState next) {
+    setState(() {
+      _battery = next;
+      if (!next.isLow) {
+        _batteryBannerDismissed = false;
+      }
+    });
+  }
+
+  void _notifyBannerVisibility(bool visible) {
+    if (_lastNotifiedBannerVisible == visible) return;
+    _lastNotifiedBannerVisible = visible;
+    final callback = widget.onLowBatteryVisibilityChanged;
+    if (callback == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) callback(visible);
+    });
+  }
+
   Future<void> _confirmAndStop(BuildContext context) async {
     final confirmed = await showConfirmSheet(
       context,
@@ -110,20 +198,28 @@ class TrackingControlsSheet extends StatelessWidget {
       danger: true,
     );
     if (confirmed != true) return;
-    final completed = await controller.stopRecording();
-    if (completed != null && onCompleted != null) {
-      await onCompleted!(completed);
+    final completed = await widget.controller.stopRecording();
+    if (completed != null && widget.onCompleted != null) {
+      await widget.onCompleted!(completed);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
         final pendingRecovery = controller.pendingRecoverySession;
         final status = controller.status;
         final metrics = controller.metrics;
+        final battery = _battery;
+        final showLowBattery =
+            controller.isActive &&
+            battery != null &&
+            battery.isLow &&
+            !_batteryBannerDismissed;
+        _notifyBannerVisibility(showLowBattery);
 
         return Container(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
@@ -148,6 +244,15 @@ class TrackingControlsSheet extends StatelessWidget {
                   ),
                 ),
               ),
+              if (showLowBattery) ...[
+                LowBatteryBanner(
+                  levelPercent: battery.levelPercent,
+                  onDismiss: () {
+                    setState(() => _batteryBannerDismissed = true);
+                  },
+                ),
+                const SizedBox(height: 12),
+              ],
               if (pendingRecovery != null && !controller.isActive) ...[
                 _RecoveryBanner(
                   session: pendingRecovery,
@@ -158,33 +263,37 @@ class TrackingControlsSheet extends StatelessWidget {
               ],
               // Sheet kecil (layar Navigasi): nama jalur sudah ada di pil atas,
               // jadi baris status hanya muncul saat dijeda.
-              if (markAction == null || status == TrackingStatus.paused) ...[
+              if (widget.markAction == null ||
+                  status == TrackingStatus.paused) ...[
                 _HeaderRow(
                   status: status,
-                  routeName: markAction != null ? null : routeName,
-                  showTitle: markAction == null,
+                  routeName: widget.markAction != null
+                      ? null
+                      : widget.routeName,
+                  showTitle: widget.markAction == null,
                 ),
                 const SizedBox(height: 12),
               ],
-              markAction != null
+              widget.markAction != null
                   ? _CompactMetrics(metrics: metrics)
                   : _MetricRow(metrics: metrics),
               const SizedBox(height: 12),
               _ActionButtons(
-                markAction: markAction,
+                markAction: widget.markAction,
                 status: status,
-                onStart: () => controller.startRecording(routeName: routeName),
+                onStart: () =>
+                    controller.startRecording(routeName: widget.routeName),
                 onPause: controller.pauseRecording,
                 onResume: controller.resumeRecording,
                 onStop: () => _confirmAndStop(context),
               ),
-              if (compassSlot != null) ...[
+              if (widget.compassSlot != null) ...[
                 const SizedBox(height: 16),
-                compassSlot!,
+                widget.compassSlot!,
               ],
-              if (extraSlot != null) ...[
+              if (widget.extraSlot != null) ...[
                 const SizedBox(height: 12),
-                extraSlot!,
+                widget.extraSlot!,
               ],
             ],
           ),

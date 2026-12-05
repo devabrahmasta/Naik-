@@ -83,6 +83,36 @@ class GnssNativeState {
   }
 }
 
+/// Status baterai perangkat untuk pengingat hemat daya saat perekaman (US-04).
+class BatteryState {
+  static const int lowBatteryThresholdPercent = 15;
+
+  final int levelPercent;
+  final bool isCharging;
+
+  const BatteryState({required this.levelPercent, required this.isCharging});
+
+  bool get isLow => !isCharging && levelPercent <= lowBatteryThresholdPercent;
+
+  factory BatteryState.fromMap(Map<dynamic, dynamic> map) {
+    final rawLevel = (map['levelPercent'] as num?)?.toInt() ?? 100;
+    return BatteryState(
+      levelPercent: rawLevel.clamp(0, 100),
+      isCharging: map['isCharging'] as bool? ?? false,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BatteryState &&
+          levelPercent == other.levelPercent &&
+          isCharging == other.isCharging;
+
+  @override
+  int get hashCode => Object.hash(levelPercent, isCharging);
+}
+
 /// Kontrak komunikasi native Android (Kotlin) <-> Flutter Dart.
 /// Satu sumber definisi channel untuk seluruh fitur agar tidak duplikat.
 class GnssChannel {
@@ -100,6 +130,9 @@ class GnssChannel {
   );
   static const EventChannel _compassReadingEventChannel = EventChannel(
     'com.hikenav/compass_reading_stream',
+  );
+  static const EventChannel _batteryEventChannel = EventChannel(
+    'com.hikenav/battery_stream',
   );
 
   static Future<GnssNativeState?> getGnssState() async {
@@ -229,6 +262,19 @@ class GnssChannel {
     }
   }
 
+  /// Membaca status level & pengisian baterai saat ini (US-04).
+  static Future<BatteryState?> getBatteryState() async {
+    try {
+      final result = await _methodChannel.invokeMethod<Map<dynamic, dynamic>>(
+        'getBatteryState',
+      );
+      if (result == null) return null;
+      return BatteryState.fromMap(result);
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   /// Aliran data raw GNSS Fix langsung dari GPS_PROVIDER Kotlin
   static Stream<GnssFix> get fixStream {
     return _fixEventChannel.receiveBroadcastStream().map((dynamic event) {
@@ -259,6 +305,14 @@ class GnssChannel {
     ) {
       final map = Map<dynamic, dynamic>.from(event as Map);
       return CompassReading.fromMap(map);
+    });
+  }
+
+  /// Aliran status level & pengisian baterai perangkat (US-04).
+  static Stream<BatteryState> get batteryStream {
+    return _batteryEventChannel.receiveBroadcastStream().map((dynamic event) {
+      final map = Map<dynamic, dynamic>.from(event as Map);
+      return BatteryState.fromMap(map);
     });
   }
 }

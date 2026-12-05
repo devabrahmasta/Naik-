@@ -55,6 +55,12 @@ class MainActivity : FlutterActivity() {
             GnssChannelPlugin.COMPASS_READING_CHANNEL_NAME
         ).setStreamHandler(gnssPlugin.CompassReadingStreamHandler())
 
+        // 6. EventChannel: aliran status level & pengisian baterai (US-04)
+        EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            GnssChannelPlugin.BATTERY_CHANNEL_NAME
+        ).setStreamHandler(gnssPlugin.BatteryStreamHandler())
+
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "com.hikenav/package_control"

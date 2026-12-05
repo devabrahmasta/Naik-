@@ -75,6 +75,7 @@ class NavigationScreen extends StatefulWidget {
 
 class _NavigationScreenState extends State<NavigationScreen> {
   static const _minSheet = 0.27;
+  static const _minSheetWithBatteryBanner = 0.39;
 
   late final bool _simulating;
   late final List<GeoPoint> _route;
@@ -82,6 +83,8 @@ class _NavigationScreenState extends State<NavigationScreen> {
   late final bool _ownsService;
   late final TrackingController _controller;
   late final Future<String?> _mapPath;
+  final DraggableScrollableController _sheetController =
+      DraggableScrollableController();
   final FixGating _gating = FixGating(); // posisi untuk Tandai titik
   final FixLogRecorder _recorder = FixLogRecorder(appDatabase);
   StreamSubscription<GnssFix>? _fixSub;
@@ -89,6 +92,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
   GnssFix? _lastFix;
   bool? _offline; // null = belum diketahui
   NavigationState? _nav; // dari OffRouteOverlay, untuk panah kompas
+  bool _lowBatteryVisible = false;
 
   @override
   void initState() {
@@ -162,10 +166,26 @@ class _NavigationScreenState extends State<NavigationScreen> {
   void dispose() {
     _fixSub?.cancel();
     _recorder.stop();
+    _sheetController.dispose();
     _controller.dispose();
     if (_simulating) stopSimulationSensors();
     if (_ownsService) _service.dispose();
     super.dispose();
+  }
+
+  void _onLowBatteryVisibilityChanged(bool visible) {
+    if (!mounted || _lowBatteryVisible == visible) return;
+    setState(() => _lowBatteryVisible = visible);
+    if (!_sheetController.isAttached) return;
+    final target = visible ? _minSheetWithBatteryBanner : _minSheet;
+    final current = _sheetController.size;
+    if ((visible && current < target) || (!visible && current <= 0.41)) {
+      _sheetController.animateTo(
+        target,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
+    }
   }
 
   void _openSummary(TrackingSessionSnapshot session) {
@@ -203,6 +223,9 @@ class _NavigationScreenState extends State<NavigationScreen> {
     final height = MediaQuery.sizeOf(context).height;
     final top = MediaQuery.paddingOf(context).top;
     final offRoute = _nav?.isOffRoute ?? false;
+    final minSheet = _lowBatteryVisible
+        ? _minSheetWithBatteryBanner
+        : _minSheet;
     return TrackingBackGuard(
       controller: _controller, // keluar lewat Kembali harus lewat Akhiri
       child: Scaffold(
@@ -214,7 +237,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
               left: 0,
               right: 0,
               top: 0,
-              bottom: height * _minSheet - 24,
+              bottom: height * minSheet - 24,
               child: Stack(
                 children: [
                   Positioned.fill(
@@ -282,8 +305,9 @@ class _NavigationScreenState extends State<NavigationScreen> {
                 ),
               ),
             DraggableScrollableSheet(
-              initialChildSize: _minSheet,
-              minChildSize: _minSheet,
+              controller: _sheetController,
+              initialChildSize: minSheet,
+              minChildSize: minSheet,
               maxChildSize: 0.85,
               snap: true,
               builder: (context, scroll) => SingleChildScrollView(
@@ -292,6 +316,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
                   controller: _controller,
                   routeName: widget.routeName,
                   markAction: MarkWaypointButton(gating: _gating),
+                  onLowBatteryVisibilityChanged: _onLowBatteryVisibilityChanged,
                   compassSlot: StreamBuilder<CompassReading>(
                     stream: _service.compassReadingStream,
                     initialData: _service.latestCompassReading,

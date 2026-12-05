@@ -31,6 +31,9 @@ migrate_working_dir/
 apps/mobile/build/
 packages/geo_core/build/
 
+# Local offline package assets published via GitHub Releases
+assets/offline_packages/
+
 # Android related
 **/android/**/gradle-wrapper.jar
 **/android/.gradle

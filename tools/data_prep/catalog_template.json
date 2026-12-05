@@ -1,0 +1,33 @@
+{
+  "packages": [
+    {
+      "packageId": "REPLACE_WITH_PACKAGE_ID",
+      "routeId": "REPLACE_WITH_ROUTE_ID",
+      "areaName": "REPLACE_WITH_AREA_NAME",
+      "version": 1,
+      "estimatedBytes": 0,
+      "bounds": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "files": [
+        {
+          "name": "map.mbtiles",
+          "type": "mbtiles",
+          "sizeBytes": 0,
+          "sha256": "REPLACE_WITH_SHA256",
+          "url": "https://github.com/OWNER/REPOSITORY/releases/download/TAG/map.mbtiles"
+        },
+        {
+          "name": "REPLACE_WITH_TILE_NAME.hgt",
+          "type": "srtm",
+          "sizeBytes": 0,
+          "sha256": "REPLACE_WITH_SHA256",
+          "url": "https://github.com/OWNER/REPOSITORY/releases/download/TAG/REPLACE_WITH_TILE_NAME.hgt"
+        }
+      ]
+    }
+  ]
+}

@@ -6,19 +6,38 @@ import '../../core/widgets/confirm_sheet.dart';
 import '../../core/widgets/hike_widgets.dart';
 import '../map/package_download_screen.dart';
 import '../navigation/prepare_screen.dart';
-import 'catalog.dart';
+import '../route/catalog.dart';
 
-/// Layar 04: foto, badge jarak, deskripsi, grid info, daftar pos,
-/// pil "Unduh paket" (05) dan "Mulai" (06).
+/// Layar 04: nama jalur, badge jarak, angka dari GPX, tanggal impor,
+/// pil "Paket offline" (05) dan "Mulai" (06), serta hapus GPX.
 class TrailDetailScreen extends StatelessWidget {
   final Trail trail;
 
   const TrailDetailScreen({super.key, required this.trail});
 
+  Future<void> _delete(BuildContext context) async {
+    final ok = await showConfirmSheet(
+      context,
+      icon: Icons.delete_outline_rounded,
+      title: 'Hapus jalur?',
+      message:
+          'GPX "${trail.name}" dihapus dari ${trail.mountainName}. Rekaman '
+          'dan titik yang sudah tersimpan tidak ikut terhapus.',
+      confirmLabel: 'Hapus',
+      danger: true,
+    );
+    if (!ok) return;
+    await catalog.delete(trail);
+    if (context.mounted) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final ascent = trail.ascentMeters;
+    final start = trail.startMeters;
+    final highest = trail.highestMeters;
     return PhotoHeaderPage(
-      photo: trail.photo,
+      photo: '',
       bottom: Row(
         children: [
           Expanded(
@@ -33,8 +52,9 @@ class TrailDetailScreen extends StatelessWidget {
                     icon: Icons.cloud_off_rounded,
                     title: 'Paket belum tersedia',
                     message:
-                        'Paket offline ${trail.name} belum diunggah tim. Selama '
-                        'ada sinyal, layar navigasi memakai peta online.',
+                        'Paket offline ${trail.name} belum diunggah tim. Tanpa '
+                        'paket, navigasi tetap menampilkan rute dan posisi di '
+                        'kanvas polos.',
                   );
                   return;
                 }
@@ -71,22 +91,12 @@ class TrailDetailScreen extends StatelessWidget {
                 children: [
                   Text(trail.name, style: AppTypography.title),
                   const SizedBox(height: 4),
-                  Text(
-                    'Gunung ${trail.mountainName}',
-                    style: AppTypography.caption,
-                  ),
+                  Text(trail.mountainName, style: AppTypography.caption),
                 ],
               ),
             ),
             NumberBadge(number: formatKm(trail.distanceKm), unit: 'km'),
           ],
-        ),
-        const SizedBox(height: 16),
-        const Text('Deskripsi', style: AppTypography.headline),
-        const SizedBox(height: 4),
-        Text(
-          trail.description,
-          style: AppTypography.body.copyWith(color: AppColors.ink2),
         ),
         const SizedBox(height: 16),
         const Text('Sekilas jalur', style: AppTypography.headline),
@@ -95,16 +105,16 @@ class TrailDetailScreen extends StatelessWidget {
           children: [
             Expanded(
               child: InfoTile(
-                icon: Icons.schedule_rounded,
-                label: 'Estimasi',
-                value: trail.duration,
+                icon: Icons.trending_up_rounded,
+                label: 'Total naik',
+                value: ascent == null ? '-' : '${formatMeters(ascent)} m',
               ),
             ),
             Expanded(
               child: InfoTile(
-                icon: Icons.trending_up_rounded,
-                label: 'Total naik',
-                value: '${formatMeters(trail.ascentMeters)} m',
+                icon: Icons.scatter_plot_outlined,
+                label: 'Titik GPX',
+                value: '${trail.pointCount}',
               ),
             ),
           ],
@@ -115,41 +125,37 @@ class TrailDetailScreen extends StatelessWidget {
             Expanded(
               child: InfoTile(
                 icon: Icons.cabin_outlined,
-                label: 'Basecamp',
-                value: '${formatMeters(trail.basecampMeters)} mdpl',
+                label: 'Titik awal',
+                value: start == null ? '-' : '${formatMeters(start)} mdpl',
               ),
             ),
             Expanded(
               child: InfoTile(
                 icon: Icons.flag_outlined,
-                label: 'Kesulitan',
-                value: trail.difficulty,
+                label: 'Tertinggi',
+                value: highest == null ? '-' : '${formatMeters(highest)} mdpl',
               ),
             ),
           ],
         ),
-        const SizedBox(height: 16),
-        const Text('Pos', style: AppTypography.headline),
-        const SizedBox(height: 8),
-        SurfaceCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var i = 0; i < trail.posts.length; i++)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Text(
-                    '${i + 1}. ${trail.posts[i]}',
-                    style: AppTypography.body,
-                  ),
-                ),
-            ],
-          ),
-        ),
         const SizedBox(height: 12),
-        const Text(
-          'Garis jalur ditampilkan setelah GPX jalur diimpor dari layar navigasi.',
+        Text(
+          trail.hasElevation
+              ? 'Diimpor ${formatDate(trail.importedAt)}. Angka ketinggian '
+                    'dari GPX.'
+              : 'Diimpor ${formatDate(trail.importedAt)}. GPX ini tidak '
+                    'berisi ketinggian.',
           style: AppTypography.caption,
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => _delete(context),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            icon: const Icon(Icons.delete_outline_rounded),
+            label: const Text('Hapus jalur ini'),
+          ),
         ),
       ],
     );

@@ -180,7 +180,7 @@ Daftar tugas disusun berurutan sesuai ketergantungan di [plan.md](plan.md) dan [
 
 ## Gelombang 3 — Integrasi Akhir, Build APK & QA Lapangan
 
-- [ ] Task: [Lintang] Verifikasi workspace penuh & hasilkan build APK rilis untuk uji lapangan (`field-qa-calibration`)
+- [ ] Task: [Lintang] Verifikasi workspace penuh & hasilkan build APK rilis untuk uji lapangan (`field-qa-calibration`) *(APK rilis & `tasks/release_checklist.md` siap; di Windows lokal tersisa 2 `setUpAll` `sqflite_common_ffi` tanpa `sqlite3.dll`)*
   Acceptance:
   - Seluruh pemeriksaan statis (`dart analyze`, `flutter analyze`) dan seluruh suite test (`dart test packages/geo_core`, `flutter test apps/mobile`) lulus 100% tanpa skip atau pelonggaran asersi.
   - APK rilis (`flutter build apk --release`) berhasil dibangun tanpa error dan dibagikan ke seluruh tim (termasuk Ariz) bersama catatan langkah uji di `tasks/release_checklist.md`.

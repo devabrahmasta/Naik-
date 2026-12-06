@@ -7,6 +7,8 @@ import 'package:geo_core/geo_core.dart';
 import '../../core/simulation/simulation.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/hike_widgets.dart';
+import '../map/package_catalog.dart';
+import '../map/package_download_screen.dart';
 import '../route/catalog.dart';
 import '../gnss/gnss_service.dart';
 import 'navigation_screen.dart';
@@ -52,9 +54,43 @@ class _PrepareScreenState extends State<PrepareScreen> {
       });
       _service.start();
     }
-    widget.findMap(widget.trail).then((path) {
-      if (mounted) setState(() => _offlineMap = path != null);
-    });
+    _loadOfflineMap();
+  }
+
+  @override
+  void didUpdateWidget(covariant PrepareScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.trail.id != widget.trail.id ||
+        oldWidget.findMap != widget.findMap) {
+      _offlineMap = null;
+      _loadOfflineMap();
+    }
+  }
+
+  Future<void> _loadOfflineMap() async {
+    final path = await widget.findMap(widget.trail);
+    if (mounted) setState(() => _offlineMap = path != null);
+  }
+
+  Future<void> _recheckOfflineMap() async {
+    setState(() => _offlineMap = null);
+    if (!widget.trail.packageAvailable) {
+      await packageCatalog.load();
+    }
+    await _loadOfflineMap();
+  }
+
+  Future<void> _openPackageOrRecheck() async {
+    if (widget.trail.packageAvailable) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PackageDownloadScreen(manifest: widget.trail.package),
+        ),
+      );
+      if (mounted) await _recheckOfflineMap();
+      return;
+    }
+    await _recheckOfflineMap();
   }
 
   @override
@@ -66,10 +102,10 @@ class _PrepareScreenState extends State<PrepareScreen> {
 
   bool get _gpsOk =>
       _simulating || (_fix != null && _fix!.accuracy <= FixGating().aMax);
-  bool get _mapChecked => _offlineMap != null;
+  bool get _mapOk => _offlineMap == true;
 
   int get _doneCount =>
-      [_gpsOk, _mapChecked, _battery, _toldSomeone].where((d) => d).length;
+      [_gpsOk, _mapOk, _battery, _toldSomeone].where((d) => d).length;
 
   void _start() {
     Navigator.of(context).pushReplacement(
@@ -87,57 +123,86 @@ class _PrepareScreenState extends State<PrepareScreen> {
   Widget build(BuildContext context) {
     final fix = _fix;
     final ready = _doneCount == 4;
-    return PhotoHeaderPage(
-      photo: '', // gunung hasil impor GPX tidak punya foto
-      bottom: SizedBox(
-        width: double.infinity,
-        child: PillButton(
-          label: ready
-              ? 'Mulai pendakian'
-              : 'Lengkapi daftar periksa ($_doneCount/4)',
-          icon: ready ? Icons.hiking_rounded : null,
-          onPressed: ready ? _start : null,
-        ),
-      ),
-      children: [
-        const Text('Siap mendaki?', style: AppTypography.title),
-        const SizedBox(height: 4),
-        Text(
-          '${widget.trail.name} · ${widget.trail.mountainName}',
-          style: AppTypography.caption,
-        ),
-        const SizedBox(height: 20),
-        const Text('Dicek otomatis', style: AppTypography.headline),
-        const SizedBox(height: 8),
-        SurfaceCard(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            children: [
-              _AutoCheck(
-                icon: Icons.gps_fixed_rounded,
-                title: 'Posisi GPS',
-                loading: !_gpsOk,
-                loadingText: fix == null
-                    ? 'Mencari satelit…'
-                    : 'Akurasi ${fix.accuracy.round()} m, menunggu ≤ 30 m…',
-                doneText: _simulating
-                    ? 'Mode simulasi'
-                    : '${fix?.satellitesUsed ?? 0} satelit · akurasi '
-                          '${fix?.accuracy.round() ?? 0} m',
-              ),
-              _AutoCheck(
-                icon: Icons.map_outlined,
-                title: 'Peta',
-                loading: !_mapChecked,
-                loadingText: 'Memeriksa paket offline…',
-                doneText: _offlineMap == true
-                    ? 'Paket offline siap'
-                    : 'Peta offline belum diunduh',
-                warn: _offlineMap == false,
-              ),
-            ],
+    return ListenableBuilder(
+      listenable: packageCatalog,
+      builder: (context, _) => PhotoHeaderPage(
+        photo: '', // gunung hasil impor GPX tidak punya foto
+        bottom: SizedBox(
+          width: double.infinity,
+          child: PillButton(
+            label: ready
+                ? 'Mulai pendakian'
+                : 'Lengkapi daftar periksa ($_doneCount/4)',
+            icon: ready ? Icons.hiking_rounded : null,
+            onPressed: ready ? _start : null,
           ),
         ),
+        children: [
+          const Text('Siap mendaki?', style: AppTypography.title),
+          const SizedBox(height: 4),
+          Text(
+            '${widget.trail.name} · ${widget.trail.mountainName}',
+            style: AppTypography.caption,
+          ),
+          const SizedBox(height: 20),
+          const Text('Dicek otomatis', style: AppTypography.headline),
+          const SizedBox(height: 8),
+          SurfaceCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: [
+                _AutoCheck(
+                  icon: Icons.gps_fixed_rounded,
+                  title: 'Posisi GPS',
+                  loading: !_gpsOk,
+                  loadingText: fix == null
+                      ? 'Mencari satelit…'
+                      : 'Akurasi ${fix.accuracy.round()} m, menunggu ≤ 30 m…',
+                  doneText: _simulating
+                      ? 'Mode simulasi'
+                      : '${fix?.satellitesUsed ?? 0} satelit · akurasi '
+                            '${fix?.accuracy.round() ?? 0} m',
+                ),
+                _AutoCheck(
+                  icon: Icons.map_outlined,
+                  title: 'Peta',
+                  loading: _offlineMap == null,
+                  loadingText: 'Memeriksa paket offline…',
+                  doneText: _offlineMap == true
+                      ? 'Paket offline siap'
+                      : widget.trail.packageAvailable
+                      ? 'Peta offline belum diunduh. Unduh paket sebelum mulai.'
+                      : 'Peta offline belum diunduh atau paket area belum tersedia.',
+                  warn: _offlineMap == false,
+                ),
+                if (_offlineMap == false)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(56, 0, 16, 10),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: _openPackageOrRecheck,
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        icon: Icon(
+                          widget.trail.packageAvailable
+                              ? Icons.download_rounded
+                              : Icons.refresh_rounded,
+                          size: 18,
+                        ),
+                        label: Text(
+                          widget.trail.packageAvailable
+                              ? 'Unduh paket offline'
+                              : 'Cek ulang paket',
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         const SizedBox(height: 20),
         const Text('Centang sendiri', style: AppTypography.headline),
         const SizedBox(height: 8),
@@ -164,6 +229,7 @@ class _PrepareScreenState extends State<PrepareScreen> {
           style: AppTypography.caption,
         ),
       ],
+    ),
     );
   }
 }
@@ -215,8 +281,8 @@ class _AutoCheck extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2.5),
               )
             : Icon(
-                Icons.check_circle_rounded,
-                key: const ValueKey('done'),
+                warn ? Icons.warning_amber_rounded : Icons.check_circle_rounded,
+                key: ValueKey(warn ? 'warn' : 'done'),
                 color: warn ? AppColors.accent : AppColors.primary,
               ),
       ),

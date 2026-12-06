@@ -17,6 +17,7 @@ Future<bool> showConfirmSheet(
 }) async {
   final result = await showModalBottomSheet<bool>(
     context: context,
+    isScrollControlled: true,
     showDragHandle: true,
     backgroundColor: AppColors.bg,
     shape: const RoundedRectangleBorder(
@@ -61,6 +62,7 @@ Future<void> showInfoSheet(
 }) {
   return showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
     showDragHandle: true,
     backgroundColor: AppColors.bg,
     shape: const RoundedRectangleBorder(
@@ -102,7 +104,7 @@ class _SheetBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final tint = danger ? AppColors.danger : AppColors.primaryText;
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,

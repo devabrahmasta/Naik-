@@ -193,8 +193,8 @@ class TrailDetailScreen extends StatelessWidget {
         if (!hasPackage) ...[
           const SizedBox(height: 4),
           const Text(
-            'Peta offline untuk area ini belum tersedia. Navigasi tetap '
-            'menampilkan rute dan posisimu di kanvas polos.',
+            'Peta offline untuk area ini belum tersedia. Jalur tetap bisa '
+            'dipakai di kanvas polos.',
             style: AppTypography.caption,
           ),
         ],

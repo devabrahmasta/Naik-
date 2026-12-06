@@ -102,7 +102,9 @@ class _PrepareScreenState extends State<PrepareScreen> {
 
   bool get _gpsOk =>
       _simulating || (_fix != null && _fix!.accuracy <= FixGating().aMax);
-  bool get _mapOk => _offlineMap == true;
+  // Area tanpa paket offline: jalur tetap bisa dipakai di kanvas polos.
+  bool get _noPackage => !widget.trail.packageAvailable;
+  bool get _mapOk => _offlineMap == true || _noPackage;
 
   int get _doneCount =>
       [_gpsOk, _mapOk, _battery, _toldSomeone].where((d) => d).length;
@@ -166,16 +168,16 @@ class _PrepareScreenState extends State<PrepareScreen> {
                 _AutoCheck(
                   icon: Icons.map_outlined,
                   title: 'Peta',
-                  loading: _offlineMap == null,
+                  loading: _offlineMap == null && !_noPackage,
                   loadingText: 'Memeriksa paket offline…',
                   doneText: _offlineMap == true
                       ? 'Paket offline siap'
-                      : widget.trail.packageAvailable
-                      ? 'Peta offline belum diunduh. Unduh paket sebelum mulai.'
-                      : 'Peta offline belum diunduh atau paket area belum tersedia.',
-                  warn: _offlineMap == false,
+                      : _noPackage
+                      ? 'Tanpa peta offline: navigasi di kanvas polos'
+                      : 'Peta offline belum diunduh. Unduh paket sebelum mulai.',
+                  warn: _offlineMap == false && !_noPackage,
                 ),
-                if (_offlineMap == false)
+                if (_offlineMap == false && !_noPackage)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(56, 0, 16, 10),
                     child: Align(
@@ -203,33 +205,33 @@ class _PrepareScreenState extends State<PrepareScreen> {
               ],
             ),
           ),
-        const SizedBox(height: 20),
-        const Text('Centang sendiri', style: AppTypography.headline),
-        const SizedBox(height: 8),
-        SurfaceCard(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            children: [
-              _ManualCheck(
-                title: 'Baterai penuh dan bawa power bank',
-                value: _battery,
-                onChanged: (v) => setState(() => _battery = v),
-              ),
-              _ManualCheck(
-                title: 'Rencana pendakian sudah dikabarkan ke keluarga atau basecamp',
-                value: _toldSomeone,
-                onChanged: (v) => setState(() => _toldSomeone = v),
-              ),
-            ],
+          const SizedBox(height: 20),
+          const Text('Centang sendiri', style: AppTypography.headline),
+          const SizedBox(height: 8),
+          SurfaceCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: [
+                _ManualCheck(
+                  title: 'Baterai penuh dan bawa power bank',
+                  value: _battery,
+                  onChanged: (v) => setState(() => _battery = v),
+                ),
+                _ManualCheck(
+                  title: 'Rencana pendakian sudah dikabarkan ke keluarga atau basecamp',
+                  value: _toldSomeone,
+                  onChanged: (v) => setState(() => _toldSomeone = v),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        const Text(
-          'Rekaman tetap berjalan saat layar mati. Matikan data seluler untuk menghemat baterai.',
-          style: AppTypography.caption,
-        ),
-      ],
-    ),
+          const SizedBox(height: 12),
+          const Text(
+            'Rekaman tetap berjalan saat layar mati. Matikan data seluler untuk menghemat baterai.',
+            style: AppTypography.caption,
+          ),
+        ],
+      ),
     );
   }
 }

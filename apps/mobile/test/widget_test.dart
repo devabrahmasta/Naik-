@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import 'package:hikenav_mobile/features/explore/explore_screen.dart';
 import 'package:hikenav_mobile/features/explore/mountain_detail_screen.dart';
 import 'package:hikenav_mobile/features/explore/trail_detail_screen.dart';
 import 'package:hikenav_mobile/features/gnss/gnss_service.dart';
+import 'package:hikenav_mobile/features/map/package_catalog.dart';
 import 'package:hikenav_mobile/features/tracking/history_screen.dart';
 import 'package:hikenav_mobile/features/tracking/summary_screen.dart';
 import 'package:hikenav_mobile/features/navigation/navigation_screen.dart';
@@ -57,6 +59,38 @@ String sampleGpx(double lat, double lon, {int n = 5}) {
   return '<?xml version="1.0"?><gpx version="1.1" creator="tes">'
       '<trk><trkseg>$points</trkseg></trk></gpx>';
 }
+
+/// catalog.json berisi paket Merbabu + satu jalur terverifikasi tim.
+String merbabuCatalogJson() => jsonEncode({
+  'packages': [
+    {
+      'packageId': 'merbabu',
+      'routeId': 'merbabu',
+      'areaName': 'Gunung Merbabu',
+      'version': 1,
+      'estimatedBytes': 44000000,
+      'bounds': [110.38, -7.50, 110.48, -7.40],
+      'files': [
+        {
+          'name': 'map.mbtiles',
+          'type': 'mbtiles',
+          'sizeBytes': 44000000,
+          'url': 'https://github.com/tim/rilis/map.mbtiles',
+        },
+      ],
+      'trails': [
+        {
+          'trailId': 'merbabu-suwanting',
+          'mountainName': 'Gunung Merbabu',
+          'name': 'Via Suwanting',
+          'sizeBytes': 16574,
+          'sha256': 'a' * 64,
+          'url': 'https://github.com/tim/rilis/merbabu-suwanting.gpx',
+        },
+      ],
+    },
+  ],
+});
 
 /// Katalog lokal berisi dua gunung hasil "impor" (database di memori).
 Future<void> seedCatalog() async {
@@ -164,7 +198,7 @@ void main() {
     await tester.pumpWidget(app(AppShell(loadHistory: () async => [])));
     await tester.pumpAndSettle();
 
-    expect(find.text('Unduh contoh jalur GPX'), findsOneWidget);
+    expect(find.text('Cari jalur pendakian'), findsOneWidget);
     expect(find.text('Cari gunung atau jalur'), findsNothing);
   });
 
@@ -202,78 +236,100 @@ void main() {
     expect(find.text('Gunung Sumbing'), findsNothing);
   });
 
-  testWidgets('Persiapan: Mulai baru aktif setelah semua butir termasuk peta tercentang', (
+  testWidgets('Jelajah: jalur terverifikasi membuka sheet unduh', (
     tester,
   ) async {
-    final fixes = StreamController<GnssFix>.broadcast();
-    final service = GnssService(
-      mode: GnssSourceMode.hardware,
-      nativeStateReader: () async =>
-          const GnssNativeState(hasPermission: true, isGpsEnabled: true),
-      customFixStream: fixes.stream,
-    );
-    addTearDown(fixes.close);
-    addTearDown(service.dispose);
+    packageCatalog.packages = parsePackageCatalog(merbabuCatalogJson());
+    addTearDown(() => packageCatalog.packages = []);
 
-    // Tanpa peta offline, item Peta tidak tercentang dan Mulai tetap mati (2/4 -> 3/4).
-    await tester.pumpWidget(
-      app(
-        PrepareScreen(
-          trail: catalog.mountainNamed('Gunung Merbabu')!.trails.first,
-          gnssService: service,
-          findMap: (_) async => null,
-        ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpWidget(app(AppShell(loadHistory: () async => [])));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jelajah'));
+    await tester.pumpAndSettle();
 
-    expect(find.text('Mencari satelit…'), findsOneWidget);
-    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
-    expect(find.text('Lengkapi daftar periksa (0/4)'), findsOneWidget);
+    expect(find.text('Jalur terverifikasi'), findsOneWidget);
+    await tester.tap(find.text('Via Suwanting'));
+    await tester.pumpAndSettle();
 
-    fixes.add(fixAt(0));
-    await tester.pump();
-    await tester.ensureVisible(find.byType(Checkbox).first);
-    await tester.tap(find.byType(Checkbox).first);
-    await tester.ensureVisible(find.byType(Checkbox).last);
-    await tester.tap(find.byType(Checkbox).last);
-    await tester.pump();
-    expect(find.text('Lengkapi daftar periksa (3/4)'), findsOneWidget);
-    expect(find.text('Mulai pendakian'), findsNothing);
-
-    // Dengan peta offline siap, keempat butir lengkap dan Mulai pendakian aktif.
-    final fixes2 = StreamController<GnssFix>.broadcast();
-    final service2 = GnssService(
-      mode: GnssSourceMode.hardware,
-      nativeStateReader: () async =>
-          const GnssNativeState(hasPermission: true, isGpsEnabled: true),
-      customFixStream: fixes2.stream,
-    );
-    addTearDown(fixes2.close);
-    addTearDown(service2.dispose);
-
-    await tester.pumpWidget(
-      app(
-        PrepareScreen(
-          key: const ValueKey('with-map'),
-          trail: catalog.mountainNamed('Gunung Merbabu')!.trails.first,
-          gnssService: service2,
-          findMap: (_) async => '/tmp/merbabu/map.mbtiles',
-        ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump();
-    fixes2.add(fixAt(1));
-    await tester.pump();
-    await tester.ensureVisible(find.byType(Checkbox).first);
-    await tester.tap(find.byType(Checkbox).first);
-    await tester.ensureVisible(find.byType(Checkbox).last);
-    await tester.tap(find.byType(Checkbox).last);
-    await tester.pump();
-    expect(find.text('Mulai pendakian'), findsOneWidget);
+    expect(find.textContaining('Unduh untuk offline'), findsOneWidget);
+    expect(find.text('Batalkan'), findsNothing);
   });
+
+  testWidgets(
+    'Persiapan: Mulai baru aktif setelah semua butir termasuk peta tercentang',
+    (tester) async {
+      final fixes = StreamController<GnssFix>.broadcast();
+      final service = GnssService(
+        mode: GnssSourceMode.hardware,
+        nativeStateReader: () async =>
+            const GnssNativeState(hasPermission: true, isGpsEnabled: true),
+        customFixStream: fixes.stream,
+      );
+      addTearDown(fixes.close);
+      addTearDown(service.dispose);
+
+      // Area punya paket tapi belum diunduh: Peta tidak tercentang, Mulai mati.
+      packageCatalog.packages = parsePackageCatalog(merbabuCatalogJson());
+      addTearDown(() => packageCatalog.packages = []);
+      await tester.pumpWidget(
+        app(
+          PrepareScreen(
+            trail: catalog.mountainNamed('Gunung Merbabu')!.trails.first,
+            gnssService: service,
+            findMap: (_) async => null,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Mencari satelit…'), findsOneWidget);
+      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+      expect(find.text('Lengkapi daftar periksa (0/4)'), findsOneWidget);
+
+      fixes.add(fixAt(0));
+      await tester.pump();
+      await tester.ensureVisible(find.byType(Checkbox).first);
+      await tester.tap(find.byType(Checkbox).first);
+      await tester.ensureVisible(find.byType(Checkbox).last);
+      await tester.tap(find.byType(Checkbox).last);
+      await tester.pump();
+      expect(find.text('Lengkapi daftar periksa (3/4)'), findsOneWidget);
+      expect(find.text('Mulai pendakian'), findsNothing);
+
+      // Dengan peta offline siap, keempat butir lengkap dan Mulai pendakian aktif.
+      final fixes2 = StreamController<GnssFix>.broadcast();
+      final service2 = GnssService(
+        mode: GnssSourceMode.hardware,
+        nativeStateReader: () async =>
+            const GnssNativeState(hasPermission: true, isGpsEnabled: true),
+        customFixStream: fixes2.stream,
+      );
+      addTearDown(fixes2.close);
+      addTearDown(service2.dispose);
+
+      await tester.pumpWidget(
+        app(
+          PrepareScreen(
+            key: const ValueKey('with-map'),
+            trail: catalog.mountainNamed('Gunung Merbabu')!.trails.first,
+            gnssService: service2,
+            findMap: (_) async => '/tmp/merbabu/map.mbtiles',
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      fixes2.add(fixAt(1));
+      await tester.pump();
+      await tester.ensureVisible(find.byType(Checkbox).first);
+      await tester.tap(find.byType(Checkbox).first);
+      await tester.ensureVisible(find.byType(Checkbox).last);
+      await tester.tap(find.byType(Checkbox).last);
+      await tester.pump();
+      expect(find.text('Mulai pendakian'), findsOneWidget);
+    },
+  );
 
   testWidgets('Navigasi: rekaman mulai otomatis, Akhiri lewat sheet merah', (
     tester,

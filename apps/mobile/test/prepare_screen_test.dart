@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 // ignore: deprecated_member_use
@@ -9,6 +10,7 @@ import 'package:hikenav_mobile/core/platform/gnss_channel.dart';
 import 'package:hikenav_mobile/core/simulation/simulation.dart';
 import 'package:hikenav_mobile/core/theme/app_theme.dart';
 import 'package:hikenav_mobile/features/gnss/gnss_service.dart';
+import 'package:hikenav_mobile/features/map/package_catalog.dart';
 import 'package:hikenav_mobile/features/navigation/prepare_screen.dart';
 import 'package:hikenav_mobile/features/onboarding/safety_disclaimer.dart';
 import 'package:hikenav_mobile/features/route/catalog.dart';
@@ -35,12 +37,42 @@ GnssFix _goodFix() => GnssFix(
 
 Widget _app(Widget home) => MaterialApp(theme: AppTheme.light(), home: home);
 
+/// Paket area Merbabu yang menutupi [_sampleTrail] (belum diunduh).
+void _useMerbabuPackage() {
+  packageCatalog.packages = parsePackageCatalog(
+    jsonEncode({
+      'packages': [
+        {
+          'packageId': 'merbabu',
+          'routeId': 'merbabu',
+          'areaName': 'Gunung Merbabu',
+          'version': 1,
+          'estimatedBytes': 1000,
+          'bounds': [110.38, -7.50, 110.48, -7.40],
+          'files': [
+            {
+              'name': 'map.mbtiles',
+              'type': 'mbtiles',
+              'sizeBytes': 1000,
+              'url': 'https://github.com/tim/rilis/map.mbtiles',
+            },
+          ],
+        },
+      ],
+    }),
+  );
+}
+
 void main() {
-  tearDown(() => simulationMode.value = false);
+  tearDown(() {
+    simulationMode.value = false;
+    packageCatalog.packages = [];
+  });
 
   testWidgets(
     'PrepareScreen tidak mencentang Peta dan memblokir Mulai saat peta belum diunduh',
     (tester) async {
+      _useMerbabuPackage();
       final fixes = StreamController<GnssFix>.broadcast();
       final service = GnssService(
         mode: GnssSourceMode.hardware,
@@ -64,7 +96,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.text('Peta offline belum diunduh atau paket area belum tersedia.'),
+        find.text('Peta offline belum diunduh. Unduh paket sebelum mulai.'),
         findsOneWidget,
       );
       expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
@@ -95,6 +127,7 @@ void main() {
   testWidgets(
     'PrepareScreen tetap memblokir Mulai saat Mode simulasi jika peta offline belum ada',
     (tester) async {
+      _useMerbabuPackage();
       simulationMode.value = true;
 
       await tester.pumpWidget(
@@ -157,6 +190,35 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Mulai pendakian'), findsOneWidget);
+      final button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Mulai pendakian'),
+      );
+      expect(button.onPressed, isNotNull);
+    },
+  );
+
+  testWidgets(
+    'PrepareScreen: area tanpa paket offline tetap bisa mulai di kanvas polos',
+    (tester) async {
+      simulationMode.value = true;
+
+      await tester.pumpWidget(
+        _app(PrepareScreen(trail: _sampleTrail(), findMap: (_) async => null)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Tanpa peta offline: navigasi di kanvas polos'),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+
+      await tester.ensureVisible(find.byType(Checkbox).first);
+      await tester.tap(find.byType(Checkbox).first);
+      await tester.ensureVisible(find.byType(Checkbox).last);
+      await tester.tap(find.byType(Checkbox).last);
+      await tester.pumpAndSettle();
+
       final button = tester.widget<FilledButton>(
         find.widgetWithText(FilledButton, 'Mulai pendakian'),
       );

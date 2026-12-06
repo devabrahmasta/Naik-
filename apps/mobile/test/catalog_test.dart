@@ -264,11 +264,15 @@ void main() {
     catalog.database = MemoryRouteDatabase();
     await catalog.load();
 
-    await tester.pumpWidget(HikeNavApp(home: Scaffold(body: HomeScreen())));
+    await tester.pumpWidget(
+      HikeNavApp(
+        home: Scaffold(body: HomeScreen(onFindTrail: () {})),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Belum ada jalur'), findsOneWidget);
     expect(find.text('Impor GPX'), findsWidgets);
-    expect(find.text('Download GPX gratis'), findsOneWidget);
+    expect(find.text('Cari jalur'), findsOneWidget);
   });
 }

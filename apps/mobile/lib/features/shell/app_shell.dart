@@ -55,7 +55,7 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      const HomeScreen(),
+      HomeScreen(onFindTrail: () => _select(1)),
       ExploreScreen(searchFocus: _searchFocus),
       HistoryScreen(key: ValueKey(_historyVersion), load: widget.loadHistory),
       const SettingsScreen(),

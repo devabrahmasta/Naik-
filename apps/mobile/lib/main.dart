@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:hikenav_mobile/core/theme/app_theme.dart';
 import 'package:hikenav_mobile/features/gnss/gnss_service.dart';
 import 'package:hikenav_mobile/features/onboarding/location_permission_screen.dart';
+import 'package:hikenav_mobile/features/onboarding/notification_permission_screen.dart';
 import 'package:hikenav_mobile/features/map/package_catalog.dart';
 import 'package:hikenav_mobile/features/route/catalog.dart';
 import 'package:hikenav_mobile/features/shell/app_shell.dart';
@@ -34,12 +35,18 @@ class HikeNavApp extends StatelessWidget {
   }
 }
 
-/// Layar 01 Izin muncul bila izin lokasi belum ada; setelah "Lanjutkan"
-/// aplikasi masuk ke Beranda dengan bottom nav.
+/// Onboarding 2 langkah sebelum Beranda: (1) izin notifikasi, (2) izin lokasi.
+/// Langkah yang izinnya sudah ada dilewati; setelah keduanya siap aplikasi
+/// masuk ke Beranda dengan bottom nav.
 class StartGate extends StatefulWidget {
   final GnssService? gnssService; // diisi di tes
+  final Future<bool> Function() checkNotification;
 
-  const StartGate({super.key, this.gnssService});
+  const StartGate({
+    super.key,
+    this.gnssService,
+    this.checkNotification = checkNotificationGranted,
+  });
 
   @override
   State<StartGate> createState() => _StartGateState();
@@ -48,7 +55,8 @@ class StartGate extends StatefulWidget {
 class _StartGateState extends State<StartGate> {
   late final GnssService _service =
       widget.gnssService ?? GnssService(mode: GnssSourceMode.hardware);
-  bool? _ready;
+  bool? _ready; // izin lokasi + GPS siap
+  bool? _notificationOk;
 
   @override
   void initState() {
@@ -69,7 +77,13 @@ class _StartGateState extends State<StartGate> {
     } catch (_) {
       ready = false;
     }
-    if (mounted) setState(() => _ready = ready);
+    final notificationOk = await widget.checkNotification();
+    if (mounted) {
+      setState(() {
+        _ready = ready;
+        _notificationOk = notificationOk;
+      });
+    }
   }
 
   void _openShell() {
@@ -80,7 +94,7 @@ class _StartGateState extends State<StartGate> {
 
   @override
   Widget build(BuildContext context) {
-    if (_ready == null) {
+    if (_ready == null || _notificationOk == null) {
       return const Scaffold(
         body: Center(
           child: Column(
@@ -88,16 +102,23 @@ class _StartGateState extends State<StartGate> {
             children: [
               CircularProgressIndicator(),
               SizedBox(height: 12),
-              Text('Memeriksa izin lokasi…', style: AppTypography.label),
+              Text('Memeriksa izin…', style: AppTypography.label),
             ],
           ),
         ),
+      );
+    }
+    // Langkah 1: notifikasi. Langkah 2: lokasi. Lalu Beranda.
+    if (!_notificationOk!) {
+      return NotificationPermissionScreen(
+        onGranted: () => setState(() => _notificationOk = true),
       );
     }
     if (_ready!) return const AppShell();
     return LocationPermissionScreen(
       gnssService: _service,
       onContinue: _openShell,
+      step: 2,
     );
   }
 }

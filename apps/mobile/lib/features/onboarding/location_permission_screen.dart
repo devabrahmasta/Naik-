@@ -5,15 +5,21 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../gnss/gnss_service.dart';
+import 'onboarding_progress.dart';
 
 class LocationPermissionScreen extends StatefulWidget {
   final GnssService? gnssService;
   final VoidCallback? onContinue;
 
+  /// Nomor langkah onboarding untuk bar progres (2 = langkah lokasi); null
+  /// bila layar ini dibuka di luar alur onboarding.
+  final int? step;
+
   const LocationPermissionScreen({
     super.key,
     this.gnssService,
     this.onContinue,
+    this.step,
   });
 
   @override
@@ -107,60 +113,63 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen>
     final state = _readiness.state;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
+    // Isi di tengah (bisa digulir), tombol aksi selalu menempel di bawah.
     return Scaffold(
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final isWide = constraints.maxWidth >= 680;
-            final horizontalPadding = isWide ? 32.0 : 16.0;
-
-            return SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                horizontalPadding,
-                12,
-                horizontalPadding,
-                24,
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - 36,
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      height: isWide ? 300 : 300,
-                      decoration: BoxDecoration(
-                        color: AppColors.tonal,
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                      alignment: Alignment.center,
-                      child: Icon(
-                        _headerIcon(state),
-                        size: isWide ? 100 : 84,
-                        color: AppColors.primary,
-                      ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          child: Column(
+            children: [
+              if (widget.step != null) OnboardingProgress(step: widget.step!),
+              Expanded(
+                child: Center(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          height: 240,
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: AppColors.tonal,
+                            borderRadius: BorderRadius.circular(28),
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            _headerIcon(state),
+                            size: 84,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        Text(
+                          _title(state),
+                          style: AppTypography.title,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          _description(state),
+                          style: AppTypography.body,
+                          textAlign: TextAlign.center,
+                        ),
+                        if (_showExplanation &&
+                            state == GnssReadinessState.permissionDenied) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            'Izin digunakan untuk menentukan posisi, akurasi, dan satelit. HikeNav tidak memakai lokasi diam-diam atau mengirimnya ke server.',
+                            style: AppTypography.caption,
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ],
                     ),
-                    const SizedBox(height: 24),
-                    Text(_title(state), style: AppTypography.title),
-                    const SizedBox(height: 10),
-                    Text(_description(state), style: AppTypography.body, textAlign: TextAlign.center,),
-                    const SizedBox(height: 24),
-                    _buildActions(state, reduceMotion),
-                    if (_showExplanation &&
-                        state == GnssReadinessState.permissionDenied) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        'Izin digunakan untuk menentukan posisi, akurasi, dan satelit. HikeNav tidak memakai lokasi diam-diam atau mengirimnya ke server.',
-                        style: AppTypography.caption,
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
               ),
-            );
-          },
+              _buildActions(state, reduceMotion),
+            ],
+          ),
         ),
       ),
     );

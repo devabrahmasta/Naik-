@@ -25,23 +25,80 @@ import 'offline_package.dart';
 ///          "sha256": "...", "url": "https://github.com/.../map.mbtiles"},
 ///         {"name": "S08E110.hgt", "type": "srtm", "sizeBytes": 25934402,
 ///          "sha256": "...", "url": "https://github.com/.../S08E110.hgt"}
+///       ],
+///       "trails": [
+///         {"trailId": "merbabu-selo", "mountainName": "Gunung Merbabu",
+///          "name": "Via Selo", "sizeBytes": 13742, "sha256": "...",
+///          "url": "https://github.com/.../merbabu-selo.gpx"}
 ///       ]
 ///     }
 ///   ]
 /// }
 /// ```
+/// `trails` (boleh tidak ada) = jalur GPX terverifikasi tim di area itu.
 /// `bounds` = [barat, selatan, timur, utara] dalam derajat.
 /// Peta harus bernama `map.mbtiles`; tile SRTM memakai nama standar
 /// (mis. `S08E110.hgt`) karena sudut tile dibaca dari nama berkas.
 
-// shortcut: alamat rilis mengikuti repo tim; ganti bila Ariz memakai repo lain.
+// Dikunci ke tag data, bukan `latest`: rilis APK juga memakai repo yang sama,
+// dan rilis terbaru itu tidak berisi catalog.json.
 const catalogUrl =
-    'https://github.com/devabrahmasta/Naik-/releases/latest/download/catalog.json';
+    'https://github.com/devabrahmasta/Naik-/releases/download/data-merbabu-v1/catalog.json';
+
+/// Satu jalur GPX terverifikasi tim, bagian dari satu paket area.
+class TeamTrail {
+  final String id;
+  final String mountainName;
+  final String name;
+  final String url;
+  final int sizeBytes;
+  final String sha256;
+
+  /// Paket peta + SRTM untuk area jalur ini.
+  final OfflinePackageManifest package;
+
+  const TeamTrail({
+    required this.id,
+    required this.mountainName,
+    required this.name,
+    required this.url,
+    required this.sizeBytes,
+    required this.sha256,
+    required this.package,
+  });
+
+  /// Null bila data jalur tidak lengkap atau tidak lewat HTTPS.
+  static TeamTrail? fromJson(
+    Map<String, dynamic> json,
+    OfflinePackageManifest package,
+  ) {
+    try {
+      final trail = TeamTrail(
+        id: json['trailId'] as String,
+        mountainName: json['mountainName'] as String,
+        name: json['name'] as String,
+        url: json['url'] as String,
+        sizeBytes: (json['sizeBytes'] as num).toInt(),
+        sha256: json['sha256'] as String,
+        package: package,
+      );
+      final ok =
+          trail.url.startsWith('https://') &&
+          trail.mountainName.trim().isNotEmpty &&
+          trail.name.trim().isNotEmpty &&
+          trail.sha256.length == 64;
+      return ok ? trail : null;
+    } catch (_) {
+      return null;
+    }
+  }
+}
 
 /// Satu paket area dengan batas wilayahnya.
 class AreaPackage {
   final OfflinePackageManifest manifest;
   final double west, south, east, north;
+  final List<TeamTrail> trails;
 
   const AreaPackage({
     required this.manifest,
@@ -49,6 +106,7 @@ class AreaPackage {
     required this.south,
     required this.east,
     required this.north,
+    this.trails = const [],
   });
 
   /// Paket cocok untuk rute bila semua titik rute ada di dalam batasnya.
@@ -84,6 +142,15 @@ List<AreaPackage> parsePackageCatalog(String text) {
       if (!manifest.validate() || b.length != 4) continue;
       // Unduhan hanya lewat HTTPS (PRD Security).
       if (manifest.files.any((f) => !f.url.startsWith('https://'))) continue;
+      final trails = <TeamTrail>[];
+      for (final t in (map['trails'] as List<dynamic>?) ?? const []) {
+        if (t is! Map) continue;
+        final trail = TeamTrail.fromJson(
+          Map<String, dynamic>.from(t),
+          manifest,
+        );
+        if (trail != null) trails.add(trail);
+      }
       result.add(
         AreaPackage(
           manifest: manifest,
@@ -91,6 +158,7 @@ List<AreaPackage> parsePackageCatalog(String text) {
           south: b[1],
           east: b[2],
           north: b[3],
+          trails: trails,
         ),
       );
     } catch (_) {
@@ -113,6 +181,9 @@ class PackageCatalog extends ChangeNotifier {
   Future<String> Function() fetchRemote = _fetchRemote;
   Future<String?> Function() readCache = _readCache;
   Future<void> Function(String text) writeCache = _writeCache;
+
+  /// Semua jalur terverifikasi tim dari semua paket.
+  List<TeamTrail> get trails => [for (final p in packages) ...p.trails];
 
   AreaPackage? packageFor(List<GeoPoint> route) {
     for (final p in packages) {

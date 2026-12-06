@@ -48,6 +48,37 @@ void main() {
       expect(list.map((p) => p.manifest.packageId), ['aman']);
     });
 
+    test('membaca jalur tim, melewati jalur yang tidak aman', () {
+      final pkg = packageJson()
+        ..['trails'] = [
+          {
+            'trailId': 'merbabu-selo',
+            'mountainName': 'Gunung Merbabu',
+            'name': 'Via Selo',
+            'sizeBytes': 13742,
+            'sha256': 'b' * 64,
+            'url': 'https://github.com/tim/rilis/merbabu-selo.gpx',
+          },
+          {
+            'trailId': 'http',
+            'mountainName': 'Gunung Merbabu',
+            'name': 'Via HTTP',
+            'sizeBytes': 1,
+            'sha256': 'c' * 64,
+            'url': 'http://contoh.com/jalur.gpx',
+          },
+          {'trailId': 'rusak'},
+        ];
+      final list = parsePackageCatalog(catalogText([pkg]));
+      expect(list.single.trails.map((t) => t.name), ['Via Selo']);
+      expect(list.single.trails.single.package.packageId, 'merbabu');
+    });
+
+    test('paket tanpa trails tetap terbaca', () {
+      final list = parsePackageCatalog(catalogText([packageJson()]));
+      expect(list.single.trails, isEmpty);
+    });
+
     test('teks bukan JSON: daftar kosong, tidak crash', () {
       expect(parsePackageCatalog('<html>404</html>'), isEmpty);
       expect(parsePackageCatalog('{"lain": 1}'), isEmpty);

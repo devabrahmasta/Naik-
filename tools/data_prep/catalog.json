@@ -1,33 +1,51 @@
 {
-    "packages":  [
-                     {
-                         "packageId":  "merbabu-v1",
-                         "routeId":  "merbabu",
-                         "areaName":  "Gunung Merbabu",
-                         "version":  1,
-                         "estimatedBytes":  44026434,
-                         "bounds":  [
-                                        110.389,
-                                        -7.49397,
-                                        110.495,
-                                        -7.40509
-                                    ],
-                         "files":  [
-                                       {
-                                           "name":  "map.mbtiles",
-                                           "type":  "mbtiles",
-                                           "sizeBytes":  18092032,
-                                           "sha256":  "442f2dcba0a30af2c17cb7ccfd48decd4dc584ad8f031c1559b8caaccb77581e",
-                                           "url":  "https://github.com/devabrahmasta/Naik-/releases/download/data-merbabu-v1/map.mbtiles"
-                                       },
-                                       {
-                                           "name":  "S08E110.hgt",
-                                           "type":  "srtm",
-                                           "sizeBytes":  25934402,
-                                           "sha256":  "7861dbc569376d1ec71d2f104d0c923cea10093bd4895312444ff963a3a60bc7",
-                                           "url":  "https://github.com/devabrahmasta/Naik-/releases/download/data-merbabu-v1/S08E110.hgt"
-                                       }
-                                   ]
-                     }
-                 ]
+  "packages": [
+    {
+      "packageId": "merbabu-v1",
+      "routeId": "merbabu",
+      "areaName": "Gunung Merbabu",
+      "version": 1,
+      "estimatedBytes": 44026434,
+      "bounds": [
+        110.389,
+        -7.49397,
+        110.495,
+        -7.40509
+      ],
+      "files": [
+        {
+          "name": "map.mbtiles",
+          "type": "mbtiles",
+          "sizeBytes": 18092032,
+          "sha256": "442f2dcba0a30af2c17cb7ccfd48decd4dc584ad8f031c1559b8caaccb77581e",
+          "url": "https://github.com/devabrahmasta/Naik-/releases/download/data-merbabu-v1/map.mbtiles"
+        },
+        {
+          "name": "S08E110.hgt",
+          "type": "srtm",
+          "sizeBytes": 25934402,
+          "sha256": "7861dbc569376d1ec71d2f104d0c923cea10093bd4895312444ff963a3a60bc7",
+          "url": "https://github.com/devabrahmasta/Naik-/releases/download/data-merbabu-v1/S08E110.hgt"
+        }
+      ],
+      "trails": [
+        {
+          "trailId": "merbabu-selo",
+          "mountainName": "Gunung Merbabu",
+          "name": "Via Selo",
+          "sizeBytes": 13742,
+          "sha256": "b4eef822040af73d01f33adb9907222a2569f89e7a2148b9265f3eb7539f008c",
+          "url": "https://github.com/devabrahmasta/Naik-/releases/download/data-merbabu-v1/merbabu-selo.gpx"
+        },
+        {
+          "trailId": "merbabu-suwanting",
+          "mountainName": "Gunung Merbabu",
+          "name": "Via Suwanting",
+          "sizeBytes": 16574,
+          "sha256": "81d40a582d69bb5904b62fec0728be68367693a1b41cf7a7ef19f9fb27c0e19d",
+          "url": "https://github.com/devabrahmasta/Naik-/releases/download/data-merbabu-v1/merbabu-suwanting.gpx"
+        }
+      ]
+    }
+  ]
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -42,12 +43,20 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
 
   StreamSubscription<GnssFix>? _fixSubscription;
   StreamSubscription<GnssReadiness>? _readinessSubscription;
+  StreamSubscription<double>? _compassSubscription;
+
+  /// Arah hadap HP dari kompas (0 = utara); null bila HP tanpa magnetometer.
+  double? _heading;
+
+  /// Putaran peta dalam derajat; 0 = utara di atas.
+  double _mapRotation = 0;
   OfflineMapPackage? _mapPackage;
 
   GnssFix? _acceptedFix;
   GnssFix? _latestRawFix;
-  GnssReadiness _readiness =
-      const GnssReadiness(state: GnssReadinessState.checking);
+  GnssReadiness _readiness = const GnssReadiness(
+    state: GnssReadinessState.checking,
+  );
   bool _followingPosition = true;
 
   @override
@@ -56,8 +65,7 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
     WidgetsBinding.instance.addObserver(this);
 
     _ownsService = widget.gnssService == null;
-    _service = widget.gnssService ??
-        GnssService(mode: GnssSourceMode.hardware);
+    _service = widget.gnssService ?? GnssService(mode: GnssSourceMode.hardware);
 
     _mapPackage = OfflineMapPackage.open(widget.mbtilesPath);
     _readinessSubscription = _service.readinessStream.listen((value) {
@@ -84,6 +92,14 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
       }
     });
 
+    _compassSubscription = _service.compassStream.listen((degrees) {
+      // Abaikan getaran kecil kompas supaya layar tidak terus digambar ulang.
+      if (!mounted) return;
+      final old = _heading;
+      if (old != null && (degrees - old).abs() < 2) return;
+      setState(() => _heading = degrees);
+    });
+
     _initialize();
   }
 
@@ -106,6 +122,7 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
     WidgetsBinding.instance.removeObserver(this);
     _fixSubscription?.cancel();
     _readinessSubscription?.cancel();
+    _compassSubscription?.cancel();
     _mapPackage?.dispose();
     _mapController.dispose();
     if (_ownsService) _service.dispose();
@@ -158,9 +175,7 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
     setState(() => _followingPosition = true);
     _mapController.move(
       LatLng(fix.latitude, fix.longitude),
-      _mapController.camera.zoom < 15
-          ? 15
-          : _mapController.camera.zoom,
+      _mapController.camera.zoom < 15 ? 15 : _mapController.camera.zoom,
     );
   }
 
@@ -188,6 +203,12 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
               // PRD US-02: tanpa paket offline, peta berupa kanvas polos.
               // Tidak ada tile yang dimuat dari internet.
               backgroundColor: AppColors.bg,
+              onMapEvent: (event) {
+                final r = event.camera.rotation % 360;
+                if ((r - _mapRotation).abs() > 0.5) {
+                  setState(() => _mapRotation = r);
+                }
+              },
             ),
             children: [
               if (_mapPackage != null)
@@ -211,10 +232,7 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
                 CircleLayer(
                   circles: [
                     CircleMarker(
-                      point: LatLng(
-                        accepted.latitude,
-                        accepted.longitude,
-                      ),
+                      point: LatLng(accepted.latitude, accepted.longitude),
                       radius: accepted.accuracy,
                       useRadiusInMeter: true,
                       color: AppColors.track.withValues(alpha: 0.16),
@@ -227,23 +245,34 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
                 MarkerLayer(
                   markers: [
                     Marker(
-                      point: LatLng(
-                        accepted.latitude,
-                        accepted.longitude,
-                      ),
-                      width: 24,
-                      height: 24,
+                      point: LatLng(accepted.latitude, accepted.longitude),
+                      width: 72,
+                      height: 72,
                       alignment: Alignment.center,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: AppColors.track,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white,
-                            width: 4,
+                      // Marker ikut berputar bersama peta, jadi kerucut cukup
+                      // diputar sebesar arah kompas (terhadap utara peta).
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          if (_heading != null)
+                            Transform.rotate(
+                              angle: _heading! * math.pi / 180,
+                              child: const CustomPaint(
+                                size: Size(72, 72),
+                                painter: _HeadingCone(),
+                              ),
+                            ),
+                          Container(
+                            width: 24,
+                            height: 24,
+                            decoration: BoxDecoration(
+                              color: AppColors.track,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 4),
+                              boxShadow: AppShadows.float,
+                            ),
                           ),
-                          boxShadow: AppShadows.float,
-                        ),
+                        ],
                       ),
                     ),
                   ],
@@ -255,7 +284,10 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
               left: 16,
               top: MediaQuery.paddingOf(context).top + 72,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(999),
@@ -266,58 +298,57 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
                   children: [
                     Icon(Icons.map_outlined, size: 16, color: AppColors.ink2),
                     SizedBox(width: 6),
-                    Text('Peta offline belum diunduh',
-                        style: AppTypography.caption),
+                    Text(
+                      'Peta offline belum diunduh',
+                      style: AppTypography.caption,
+                    ),
                   ],
                 ),
               ),
             ),
           if (!widget.navigationMode)
-          Positioned(
-            left: 16,
-            right: 16,
-            top: MediaQuery.paddingOf(context).top + 12,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _IconButton(
-                  tooltip: 'Kembali',
-                  icon: Icons.arrow_back_rounded,
-                  onPressed: () => Navigator.of(context).maybePop(),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 52),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(999),
-                      boxShadow: AppShadows.float,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Navigasi',
-                          style: AppTypography.caption,
-                        ),
-                        Text(
-                          _gpsStatus,
-                          style: AppTypography.label,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
+            Positioned(
+              left: 16,
+              right: 16,
+              top: MediaQuery.paddingOf(context).top + 12,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _IconButton(
+                    tooltip: 'Kembali',
+                    icon: Icons.arrow_back_rounded,
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 52),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(999),
+                        boxShadow: AppShadows.float,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Navigasi', style: AppTypography.caption),
+                          Text(
+                            _gpsStatus,
+                            style: AppTypography.label,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
           Positioned(
             right: 16,
             bottom: widget.navigationMode ? 40 : (accepted == null ? 72 : 112),
@@ -327,6 +358,21 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
               onPressed: _recenter,
             ),
           ),
+          // Seperti Google Maps: tombol kompas muncul saat peta diputar,
+          // jarumnya menunjuk utara; ketuk untuk mengembalikan utara ke atas.
+          if (_mapRotation > 1 && _mapRotation < 359)
+            Positioned(
+              right: 16,
+              bottom:
+                  (widget.navigationMode ? 40 : (accepted == null ? 72 : 112)) +
+                  60,
+              child: _IconButton(
+                tooltip: 'Arahkan peta ke utara',
+                icon: Icons.navigation_rounded,
+                iconAngle: -_mapRotation * math.pi / 180,
+                onPressed: () => _mapController.rotate(0),
+              ),
+            ),
           if (accepted != null && !widget.navigationMode)
             Positioned(
               left: 16,
@@ -362,29 +408,29 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
             ),
           // Atribusi hanya tampil bila tile OSM dari paket offline sedang dipakai.
           if (_mapPackage != null)
-          Positioned(
-            left: 16,
-            // Di layar Navigasi, 24 px bawah peta tertutup tepi sheet.
-            bottom: widget.navigationMode ? 32 : 8,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.surface.withValues(alpha: 0.92),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Text(
-                '© OpenStreetMap contributors',
-                style: TextStyle(
-                  color: AppColors.ink2,
-                  fontSize: 10,
+            Positioned(
+              left: 16,
+              // Di layar Navigasi, 24 px bawah peta tertutup tepi sheet.
+              bottom: widget.navigationMode ? 32 : 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.surface.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Text(
+                  '© OpenStreetMap contributors',
+                  style: TextStyle(color: AppColors.ink2, fontSize: 10),
                 ),
               ),
             ),
-          ),
           if (!widget.navigationMode)
             MapActions(gating: _gating, fixes: _service.fixStream),
           if (widget.routePoints.length >= 2 && !widget.navigationMode)
-            OffRouteOverlay(fixes: _service.fixStream, routePoints: widget.routePoints),
+            OffRouteOverlay(
+              fixes: _service.fixStream,
+              routePoints: widget.routePoints,
+            ),
         ],
       ),
     );
@@ -395,11 +441,13 @@ class _IconButton extends StatelessWidget {
   final String tooltip;
   final IconData icon;
   final VoidCallback onPressed;
+  final double iconAngle; // radian, untuk jarum kompas
 
   const _IconButton({
     required this.tooltip,
     required this.icon,
     required this.onPressed,
+    this.iconAngle = 0,
   });
 
   @override
@@ -418,9 +466,37 @@ class _IconButton extends StatelessWidget {
         child: IconButton(
           tooltip: tooltip,
           onPressed: onPressed,
-          icon: Icon(icon, color: AppColors.ink),
+          icon: Transform.rotate(
+            angle: iconAngle,
+            child: Icon(icon, color: AppColors.ink),
+          ),
         ),
       ),
     );
   }
+}
+
+/// Kerucut arah hadap di sekitar titik posisi, mengarah ke atas (utara)
+/// sebelum diputar.
+class _HeadingCone extends CustomPainter {
+  const _HeadingCone();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final rect = Rect.fromCircle(center: c, radius: size.width / 2);
+    final paint = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          AppColors.track.withValues(alpha: 0.55),
+          AppColors.track.withValues(alpha: 0.0),
+        ],
+      ).createShader(rect);
+    // Busur 60° berpusat ke atas (-90° di sistem sudut Flutter).
+    const sweep = math.pi / 3;
+    canvas.drawArc(rect, -math.pi / 2 - sweep / 2, sweep, true, paint);
+  }
+
+  @override
+  bool shouldRepaint(_HeadingCone oldDelegate) => false;
 }

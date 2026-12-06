@@ -269,7 +269,8 @@ void main() {
     expect(find.text('Akhiri'), findsNothing);
     expect(find.text('Waktu bergerak'), findsOneWidget);
     expect(find.text('Kompas'), findsOneWidget); // di bagian sheet yang ditarik
-    expect(find.text('Impor rute GPX'), findsOneWidget);
+    expect(find.text('Titik tersimpan'), findsOneWidget);
+    expect(find.text('Impor rute GPX'), findsNothing); // impor di Beranda
 
     await tester.tap(find.text('Jeda'));
     await tester.pump();

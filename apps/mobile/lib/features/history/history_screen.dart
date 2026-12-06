@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../route/export_screen.dart';
 import '../../core/widgets/hike_widgets.dart';
 import '../tracking/tracking_controls_sheet.dart';
 import '../tracking/tracking_models.dart';
@@ -27,7 +28,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Future<List<TrackingSessionSnapshot>> _load() async {
     try {
       final list = await widget.load();
-      return list.reversed.toList(); // terbaru di atas
+      // Urutan berkas di folder tidak pasti, jadi diurutkan menurut waktu.
+      return [...list]..sort((a, b) => b.startedAt.compareTo(a.startedAt));
     } catch (_) {
       return []; // penyimpanan belum ada
     }
@@ -48,7 +50,24 @@ class _HistoryScreenState extends State<HistoryScreen> {
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                const Text('Riwayat', style: AppTypography.title),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text('Riwayat', style: AppTypography.title),
+                    ),
+                    // US-10: log fix dan ekspor GPX/CSV ada di sini, bukan
+                    // di layar navigasi.
+                    TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const ExportScreen(),
+                        ),
+                      ),
+                      icon: const Icon(Icons.ios_share_rounded),
+                      label: const Text('Log & ekspor'),
+                    ),
+                  ],
+                ),
                 const Text(
                   'Pendakian yang sudah direkam',
                   style: AppTypography.caption,

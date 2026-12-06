@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/database/sqlite_app_database.dart';
 import '../../core/platform/gnss_channel.dart';
+import '../../core/simulation/sim_joystick.dart';
 import '../../core/simulation/simulation.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/confirm_sheet.dart';
@@ -77,6 +78,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
 
   late final bool _simulating;
   late final List<GeoPoint> _route;
+  SimulatedJoystickGnss? _joystick;
   late final GnssService _service;
   late final bool _ownsService;
   late final TrackingController _controller;
@@ -114,10 +116,13 @@ class _NavigationScreenState extends State<NavigationScreen> {
         ? widget.routePoints
         : (widget.trail?.points ?? const []);
     _ownsService = widget.gnssService == null;
+    if (_simulating && _route.length >= 2) {
+      _joystick = SimulatedJoystickGnss(_route);
+    }
     _service =
         widget.gnssService ??
-        (_simulating && _route.length >= 2
-            ? simulatedGnss(_route)
+        (_joystick != null
+            ? simulatedGnss(_joystick!)
             : GnssService(mode: GnssSourceMode.hardware));
     _controller = TrackingController(
       gnssService: _service,
@@ -179,6 +184,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
     _sheetController.dispose();
     _controller.dispose();
     if (_simulating) stopSimulationSensors();
+    _joystick?.dispose();
     if (_ownsService) _service.dispose();
     super.dispose();
   }
@@ -260,6 +266,12 @@ class _NavigationScreenState extends State<NavigationScreen> {
                           if (mounted) setState(() => _nav = s);
                         },
                       ),
+                    ),
+                  if (_joystick != null)
+                    Positioned(
+                      left: 16,
+                      bottom: 56,
+                      child: SimJoystick(onChanged: _joystick!.setDirection),
                     ),
                 ],
               ),

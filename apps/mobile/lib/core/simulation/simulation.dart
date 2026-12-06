@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:geo_core/geo_core.dart';
 
@@ -5,20 +8,128 @@ import '../../features/gnss/gnss_service.dart';
 import '../platform/gnss_channel.dart';
 
 /// Sakelar "Mode simulasi" di Pengaturan. Saat menyala, GPS HP diganti
-/// posisi buatan yang berjalan di jalur lalu menyimpang (bisa dicoba di meja).
+/// posisi buatan yang dikendalikan joystick di layar navigasi.
 // shortcut: nilai hilang saat aplikasi ditutup; simpan ke SQLite bila perlu.
 final ValueNotifier<bool> simulationMode = ValueNotifier(false);
 
-/// GnssService berisi fix buatan dari [simulatedWalk] di atas [route].
-GnssService simulatedGnss(List<GeoPoint> route) {
-  final fixes = simulatedWalk(route, start: DateTime.now());
+/// Sumber fix GNSS buatan yang digerakkan arah joystick `(dx, dy)` di [-1, 1].
+/// Posisi awal dimulai dari titik pertama [route] dan bergerak hingga 2 m/s.
+class SimulatedJoystickGnss {
+  static const double maxSpeedMps = 2.0;
+
+  final List<GeoPoint> route;
+  final Duration interval;
+  final double _stepSeconds;
+
+  late final LocalPlane _plane;
+  late final List<LocalPoint> _projectedRoute;
+
+  late GeoPoint position;
+  double dx = 0.0;
+  double dy = 0.0;
+  double _lastBearing = 0.0;
+
+  Timer? _timer;
+  bool _disposed = false;
+  late final StreamController<GnssFix> _controller;
+
+  SimulatedJoystickGnss(
+    this.route, {
+    this.interval = const Duration(seconds: 1),
+    Duration? stepDuration,
+  }) : _stepSeconds = (stepDuration ?? interval).inMilliseconds / 1000.0 {
+    position = route.isEmpty ? const GeoPoint(0, 0, 0) : route.first;
+    _plane = LocalPlane(originLat: position.lat, originLon: position.lon);
+    _projectedRoute = [for (final p in route) _plane.project(p.lat, p.lon)];
+    _controller = StreamController<GnssFix>.broadcast(
+      onListen: _startTimer,
+      onCancel: _stopTimer,
+    );
+  }
+
+  /// Mengatur arah gerak joystick dalam rentang -1..1 (y positif = utara).
+  void setDirection(double x, double y) {
+    dx = x.clamp(-1.0, 1.0);
+    dy = y.clamp(-1.0, 1.0);
+  }
+
+  /// Aliran fix GNSS buatan yang dikirim setiap [interval].
+  Stream<GnssFix> get fixes => _controller.stream;
+
+  void _startTimer() {
+    if (_disposed) return;
+    _timer?.cancel();
+    _emitFix(speed: 0.0, bearing: _lastBearing);
+    _timer = Timer.periodic(interval, (_) => _tick());
+  }
+
+  void _stopTimer() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void _tick() {
+    if (_disposed) return;
+    final mag = math.sqrt(dx * dx + dy * dy);
+    if (mag > 0) {
+      final step = maxSpeedMps * _stepSeconds;
+      final cur = _plane.project(position.lat, position.lon);
+      final next = LocalPoint(cur.x + dx * step, cur.y + dy * step);
+      final (lat, lon) = _plane.unproject(next);
+      position = GeoPoint(lat, lon, _nearestElevation(next));
+      final deg = math.atan2(dx, dy) * 180.0 / math.pi;
+      _lastBearing = (deg + 360.0) % 360.0;
+    }
+    _emitFix(speed: mag * maxSpeedMps, bearing: _lastBearing);
+  }
+
+  double _nearestElevation(LocalPoint point) {
+    if (route.isEmpty) return 0.0;
+    var bestIdx = 0;
+    var bestDistSq = double.infinity;
+    for (var i = 0; i < _projectedRoute.length; i++) {
+      final p = _projectedRoute[i];
+      final ddx = p.x - point.x;
+      final ddy = p.y - point.y;
+      final distSq = ddx * ddx + ddy * ddy;
+      if (distSq < bestDistSq) {
+        bestDistSq = distSq;
+        bestIdx = i;
+      }
+    }
+    return route[bestIdx].ele ?? 0.0;
+  }
+
+  void _emitFix({required double speed, required double bearing}) {
+    if (_disposed || _controller.isClosed) return;
+    _controller.add(
+      GnssFix(
+        latitude: position.lat,
+        longitude: position.lon,
+        altitude: position.ele ?? 0.0,
+        accuracy: 6.0,
+        speed: speed,
+        bearing: bearing,
+        satellitesUsed: 10,
+        satellitesVisible: 12,
+        timestamp: DateTime.now(),
+      ),
+    );
+  }
+
+  void dispose() {
+    _disposed = true;
+    _stopTimer();
+    _controller.close();
+  }
+}
+
+/// GnssService berisi fix buatan dari [joystick].
+GnssService simulatedGnss(SimulatedJoystickGnss joystick) {
   return GnssService(
     mode: GnssSourceMode.replay,
-    // asBroadcastStream: layar peta dan perekam sama-sama memanggil start().
-    customFixStream: ReplayGnssSource.fromFixes(
-      fixes,
-      useRealTimings: true,
-    ).asBroadcastStream(),
+    // fixes sudah berupa broadcast stream: peta, perekam, dan overlay bisa listen.
+    customFixStream: joystick.fixes,
     // Kompas tetap memakai sensor HP sungguhan; sensornya dinyalakan oleh
     // startSimulationSensors().
     customCompassReadingStream: GnssChannel.compassReadingStream,

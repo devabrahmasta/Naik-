@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geo_core/geo_core.dart';
 import 'package:hikenav_mobile/core/database/route_database.dart';
 import 'package:hikenav_mobile/core/platform/gnss_channel.dart';
+import 'package:hikenav_mobile/core/simulation/sim_joystick.dart';
 import 'package:hikenav_mobile/core/theme/app_theme.dart';
 import 'package:hikenav_mobile/features/route/catalog.dart';
 import 'package:hikenav_mobile/features/explore/explore_screen.dart';
@@ -448,5 +449,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Atribusi foto'), findsOneWidget);
     expect(find.byType(BottomSheet), findsOneWidget);
+  });
+
+  testWidgets(
+    'SimJoystick menggeser ke atas memberi y > 0 dan lepas kembali (0, 0)',
+    (tester) async {
+      final calls = <(double, double)>[];
+      await tester.pumpWidget(
+        app(
+          Scaffold(
+            body: Center(
+              child: SimJoystick(onChanged: (x, y) => calls.add((x, y))),
+            ),
+          ),
+        ),
+      );
+
+      await tester.drag(find.byType(SimJoystick), const Offset(0, -30));
+      await tester.pumpAndSettle();
+
+      expect(calls.any((c) => c.$2 > 0), isTrue);
+      expect(calls.last, (0.0, 0.0));
+    },
+  );
+
+  testWidgets('SimJoystick menggeser ke atas memberi y > 0 dan lepas kembali (0, 0)', (
+    tester,
+  ) async {
+    final calls = <(double, double)>[];
+    await tester.pumpWidget(
+      app(
+        Scaffold(
+          body: Center(
+            child: SimJoystick(onChanged: (x, y) => calls.add((x, y))),
+          ),
+        ),
+      ),
+    );
+
+    await tester.drag(find.byType(SimJoystick), const Offset(0, -30));
+    await tester.pumpAndSettle();
+
+    expect(calls.any((c) => c.$2 > 0), isTrue);
+    expect(calls.last, (0.0, 0.0));
   });
 }

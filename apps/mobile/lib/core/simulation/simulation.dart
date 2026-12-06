@@ -12,14 +12,25 @@ import '../platform/gnss_channel.dart';
 // shortcut: nilai hilang saat aplikasi ditutup; simpan ke SQLite bila perlu.
 final ValueNotifier<bool> simulationMode = ValueNotifier(false);
 
+/// Pilihan preset kecepatan gerak di Mode simulasi (m/s).
+const List<double> simulationSpeedPresets = [2.0, 5.0, 15.0, 30.0];
+
+/// Kecepatan maksimal joystick simulasi (m/s) agar demo presentasi bisa cepat.
+final ValueNotifier<double> simulationSpeedMps = ValueNotifier(2.0);
+
+/// Membuat [FixGating] dengan batas kecepatan lebih longgar saat simulasi demo.
+FixGating createHikeGating({required bool simulating}) =>
+    FixGating(vMax: simulating ? 100.0 : 5.0);
+
 /// Sumber fix GNSS buatan yang digerakkan arah joystick `(dx, dy)` di [-1, 1].
-/// Posisi awal dimulai dari titik pertama [route] dan bergerak hingga 2 m/s.
+/// Posisi awal dimulai dari titik pertama [route].
 class SimulatedJoystickGnss {
   static const double maxSpeedMps = 2.0;
 
   final List<GeoPoint> route;
   final Duration interval;
   final double _stepSeconds;
+  final double Function() _speedReader;
 
   late final LocalPlane _plane;
   late final List<LocalPoint> _projectedRoute;
@@ -37,7 +48,9 @@ class SimulatedJoystickGnss {
     this.route, {
     this.interval = const Duration(seconds: 1),
     Duration? stepDuration,
-  }) : _stepSeconds = (stepDuration ?? interval).inMilliseconds / 1000.0 {
+    double Function()? speedReader,
+  }) : _stepSeconds = (stepDuration ?? interval).inMilliseconds / 1000.0,
+       _speedReader = speedReader ?? (() => simulationSpeedMps.value) {
     position = route.isEmpty ? const GeoPoint(0, 0, 0) : route.first;
     _plane = LocalPlane(originLat: position.lat, originLon: position.lon);
     _projectedRoute = [for (final p in route) _plane.project(p.lat, p.lon)];
@@ -71,8 +84,9 @@ class SimulatedJoystickGnss {
   void _tick() {
     if (_disposed) return;
     final mag = math.sqrt(dx * dx + dy * dy);
+    final currentSpeed = _speedReader();
     if (mag > 0) {
-      final step = maxSpeedMps * _stepSeconds;
+      final step = currentSpeed * _stepSeconds;
       final cur = _plane.project(position.lat, position.lon);
       final next = LocalPoint(cur.x + dx * step, cur.y + dy * step);
       final (lat, lon) = _plane.unproject(next);
@@ -80,7 +94,7 @@ class SimulatedJoystickGnss {
       final deg = math.atan2(dx, dy) * 180.0 / math.pi;
       _lastBearing = (deg + 360.0) % 360.0;
     }
-    _emitFix(speed: mag * maxSpeedMps, bearing: _lastBearing);
+    _emitFix(speed: mag * currentSpeed, bearing: _lastBearing);
   }
 
   double _nearestElevation(LocalPoint point) {

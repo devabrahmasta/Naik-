@@ -69,18 +69,54 @@ class SettingsScreen extends StatelessWidget {
             children: [
               ValueListenableBuilder<bool>(
                 valueListenable: simulationMode,
-                builder: (context, on, _) => SwitchListTile(
-                  secondary: const Icon(
-                    Icons.route_outlined,
-                    color: AppColors.primaryText,
-                  ),
-                  title: const Text('Mode simulasi', style: AppTypography.body),
-                  subtitle: const Text(
-                    'GPS buatan berjalan di jalur lalu menyimpang, untuk mencoba navigasi di rumah.',
-                    style: AppTypography.caption,
-                  ),
-                  value: on,
-                  onChanged: (v) => simulationMode.value = v,
+                builder: (context, on, _) => Column(
+                  children: [
+                    SwitchListTile(
+                      secondary: const Icon(
+                        Icons.route_outlined,
+                        color: AppColors.primaryText,
+                      ),
+                      title: const Text(
+                        'Mode simulasi',
+                        style: AppTypography.body,
+                      ),
+                      subtitle: const Text(
+                        'GPS buatan digerakkan dengan joystick di layar navigasi, untuk mencoba navigasi di rumah.',
+                        style: AppTypography.caption,
+                      ),
+                      value: on,
+                      onChanged: (v) => simulationMode.value = v,
+                    ),
+                    if (on)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Kecepatan simulasi',
+                              style: AppTypography.label,
+                            ),
+                            const SizedBox(height: 8),
+                            ValueListenableBuilder<double>(
+                              valueListenable: simulationSpeedMps,
+                              builder: (context, speed, _) => Wrap(
+                                spacing: 8,
+                                children: [
+                                  for (final preset in simulationSpeedPresets)
+                                    ChoiceChip(
+                                      label: Text('${preset.round()} m/s'),
+                                      selected: speed == preset,
+                                      onSelected: (_) =>
+                                          simulationSpeedMps.value = preset,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ],

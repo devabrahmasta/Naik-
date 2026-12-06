@@ -6,6 +6,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
+import 'simulation.dart';
 
 /// Joystick virtual 2D untuk menggerakkan posisi di Mode simulasi.
 /// Atas = utara (`y = +1`), kanan = timur (`x = +1`).
@@ -240,6 +241,57 @@ class _SimJoystickState extends State<SimJoystick>
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Pil cepat pengubah kecepatan simulasi di layar Navigasi saat demo/presentasi.
+class SimSpeedPill extends StatelessWidget {
+  const SimSpeedPill({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<double>(
+      valueListenable: simulationSpeedMps,
+      builder: (context, current, _) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(
+            color: AppColors.surface.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: AppShadows.card,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final speed in simulationSpeedPresets)
+                GestureDetector(
+                  onTap: () => simulationSpeedMps.value = speed,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: current == speed
+                          ? AppColors.primary
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '${speed.round()}m/s',
+                      style: AppTypography.caption.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: current == speed ? Colors.white : AppColors.ink2,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

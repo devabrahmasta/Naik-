@@ -70,4 +70,23 @@ void main() {
       expect(fix.speed, lessThanOrEqualTo(5.0));
     }
   });
+
+  test('kecepatan dinamis dan createHikeGating(simulating: true) mendukung mode demo cepat', () async {
+    final joystick = SimulatedJoystickGnss(
+      route,
+      interval: const Duration(milliseconds: 5),
+      stepDuration: const Duration(seconds: 1),
+      speedReader: () => 15.0,
+    );
+    joystick.setDirection(0, 1);
+
+    final emitted = await joystick.fixes.take(3).toList();
+    joystick.dispose();
+
+    final gating = createHikeGating(simulating: true);
+    for (final fix in emitted) {
+      expect(gating.evaluate(fix).isAccepted, isTrue);
+    }
+    expect(emitted.last.speed, closeTo(15.0, 0.01));
+  });
 }

@@ -40,7 +40,7 @@ String trailSummary(Trail t) {
 /// Layar 02 Beranda: header foto yang menciut saat digulir, tombol cari jalur,
 /// baris kartu gunung dari katalog lokal (US-05), dan jalur terbaru.
 class HomeScreen extends StatefulWidget {
-  /// Pindah ke tab Cari jalur (Jelajah).
+  /// Membuka halaman unduh jalur terverifikasi.
   final VoidCallback onFindTrail;
 
   const HomeScreen({super.key, required this.onFindTrail});

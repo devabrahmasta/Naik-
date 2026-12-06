@@ -11,6 +11,7 @@ import 'package:hikenav_mobile/core/theme/app_theme.dart';
 import 'package:hikenav_mobile/features/route/catalog.dart';
 import 'package:hikenav_mobile/features/explore/explore_screen.dart';
 import 'package:hikenav_mobile/features/explore/mountain_detail_screen.dart';
+import 'package:hikenav_mobile/features/explore/team_trails.dart';
 import 'package:hikenav_mobile/features/explore/trail_detail_screen.dart';
 import 'package:hikenav_mobile/features/gnss/gnss_service.dart';
 import 'package:hikenav_mobile/features/map/package_catalog.dart';
@@ -223,6 +224,20 @@ void main() {
     );
   });
 
+  testWidgets('Jelajah: hanya Jalur saya + kartu impor', (tester) async {
+    packageCatalog.packages = parsePackageCatalog(merbabuCatalogJson());
+    addTearDown(() => packageCatalog.packages = []);
+
+    await tester.pumpWidget(app(AppShell(loadHistory: () async => [])));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jelajah'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Jalur saya'), findsOneWidget);
+    expect(find.text('Gunungnya belum ada?'), findsOneWidget);
+    expect(find.text('Jalur terverifikasi'), findsNothing);
+  });
+
   testWidgets('Jelajah: pencarian menyaring gunung', (tester) async {
     await tester.pumpWidget(app(AppShell(loadHistory: () async => [])));
     await tester.pumpAndSettle();
@@ -236,7 +251,7 @@ void main() {
     expect(find.text('Gunung Sumbing'), findsNothing);
   });
 
-  testWidgets('Jelajah: jalur terverifikasi membuka sheet unduh', (
+  testWidgets('Beranda -> Cari jalur pendakian -> sheet unduh jalur', (
     tester,
   ) async {
     packageCatalog.packages = parsePackageCatalog(merbabuCatalogJson());
@@ -244,8 +259,9 @@ void main() {
 
     await tester.pumpWidget(app(AppShell(loadHistory: () async => [])));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Jelajah'));
+    await tester.tap(find.text('Cari jalur pendakian'));
     await tester.pumpAndSettle();
+    expect(find.byType(VerifiedTrailsScreen), findsOneWidget);
 
     expect(find.text('Jalur terverifikasi'), findsOneWidget);
     await tester.tap(find.text('Via Suwanting'));

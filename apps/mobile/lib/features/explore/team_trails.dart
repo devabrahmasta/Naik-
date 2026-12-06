@@ -10,7 +10,33 @@ import '../route/catalog.dart';
 import '../route/team_trail_download.dart';
 import 'home_screen.dart';
 
-/// Bagian "Jalur terverifikasi" di tab Cari jalur: jalur GPX dari
+/// Halaman khusus unduh jalur terverifikasi, dibuka dari tombol
+/// "Cari jalur pendakian" di Beranda.
+class VerifiedTrailsScreen extends StatelessWidget {
+  const VerifiedTrailsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Unduh jalur')),
+      body: RefreshIndicator(
+        onRefresh: packageCatalog.load,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: const [TeamTrailsSection()],
+        ),
+      ),
+    );
+  }
+}
+
+void openVerifiedTrails(BuildContext context) {
+  Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const VerifiedTrailsScreen()));
+}
+
+/// Bagian "Jalur terverifikasi" di halaman Unduh jalur: jalur GPX dari
 /// `catalog.json` tim, dikelompokkan per gunung. Satu ketukan membuka sheet
 /// "Unduh untuk offline" (GPX + peta + SRTM sekaligus).
 class TeamTrailsSection extends StatelessWidget {

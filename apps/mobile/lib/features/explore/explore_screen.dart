@@ -6,12 +6,12 @@ import '../../core/widgets/hike_widgets.dart';
 import '../map/package_catalog.dart';
 import '../route/catalog.dart';
 import 'home_screen.dart';
-import 'team_trails.dart';
 import 'trail_detail_screen.dart';
 import 'trail_row.dart';
 
-/// Tab Jelajah ("Cari jalur"): jalur terverifikasi tim yang bisa diunduh
-/// sekali tekan, lalu gunung di katalog lokal (US-05), lalu impor GPX.
+/// Tab Jelajah ("Cari jalur"): gunung di katalog lokal (US-05), lalu kartu
+/// impor GPX. Jalur terverifikasi tim ada di halaman sendiri
+/// ([VerifiedTrailsScreen]), dibuka dari Beranda.
 class ExploreScreen extends StatefulWidget {
   final FocusNode? searchFocus; // dari Beranda: kolom cari langsung aktif
 
@@ -38,51 +38,47 @@ class _ExploreScreenState extends State<ExploreScreen> {
             )
             .toList();
         return SafeArea(
-          child: RefreshIndicator(
-            onRefresh: packageCatalog.load,
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                const Text('Cari jalur', style: AppTypography.title),
-                const SizedBox(height: 16),
-                const TeamTrailsSection(),
-                const SizedBox(height: 24),
-                const Text('Jalur saya', style: AppTypography.headline),
-                const SizedBox(height: 12),
-                if (catalog.mountains.isEmpty)
-                  const Text(
-                    'Belum ada jalur tersimpan. Unduh jalur terverifikasi di '
-                    'atas, atau impor GPX sendiri.',
-                    style: AppTypography.caption,
-                  )
-                else ...[
-                  TextField(
-                    focusNode: widget.searchFocus,
-                    textInputAction: TextInputAction.search,
-                    onChanged: (v) => setState(() => _query = v),
-                    decoration: InputDecoration(
-                      hintText: 'Cari gunung atau jalur',
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      filled: true,
-                      fillColor: AppColors.surface,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(999),
-                        borderSide: BorderSide.none,
-                      ),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              const Text('Cari jalur', style: AppTypography.title),
+              const SizedBox(height: 16),
+              const Text('Jalur saya', style: AppTypography.headline),
+              const SizedBox(height: 12),
+              if (catalog.mountains.isEmpty)
+                const Text(
+                  'Belum ada jalur tersimpan. Unduh jalur terverifikasi '
+                  'lewat "Cari jalur pendakian" di Beranda, atau impor GPX '
+                  'sendiri.',
+                  style: AppTypography.caption,
+                )
+              else ...[
+                TextField(
+                  focusNode: widget.searchFocus,
+                  textInputAction: TextInputAction.search,
+                  onChanged: (v) => setState(() => _query = v),
+                  decoration: InputDecoration(
+                    hintText: 'Cari gunung atau jalur',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    filled: true,
+                    fillColor: AppColors.surface,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(999),
+                      borderSide: BorderSide.none,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  if (found.isEmpty)
-                    const Text(
-                      'Gunung tidak ditemukan.',
-                      style: AppTypography.body,
-                    ),
-                  for (final m in found) _MountainRow(mountain: m),
-                ],
+                ),
                 const SizedBox(height: 12),
-                const _ImportCard(),
+                if (found.isEmpty)
+                  const Text(
+                    'Gunung tidak ditemukan.',
+                    style: AppTypography.body,
+                  ),
+                for (final m in found) _MountainRow(mountain: m),
               ],
-            ),
+              const SizedBox(height: 12),
+              const _ImportCard(),
+            ],
           ),
         );
       },

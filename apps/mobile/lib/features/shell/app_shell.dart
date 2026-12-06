@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../explore/explore_screen.dart';
 import '../explore/home_screen.dart';
+import '../explore/team_trails.dart';
 import '../onboarding/safety_disclaimer.dart';
 import '../tracking/history_screen.dart';
 import '../settings/settings_screen.dart';
@@ -55,7 +56,7 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      HomeScreen(onFindTrail: () => _select(1)),
+      HomeScreen(onFindTrail: () => openVerifiedTrails(context)),
       ExploreScreen(searchFocus: _searchFocus),
       HistoryScreen(key: ValueKey(_historyVersion), load: widget.loadHistory),
       const SettingsScreen(),

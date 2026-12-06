@@ -98,7 +98,9 @@ void main() {
     );
     addTearDown(service.dispose);
 
-    await tester.pumpWidget(app(StartGate(gnssService: service)));
+    await tester.pumpWidget(
+      app(StartGate(gnssService: service, checkNotification: () async => true)),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byType(LocationPermissionScreen), findsOneWidget);
@@ -114,7 +116,9 @@ void main() {
     );
     addTearDown(service.dispose);
 
-    await tester.pumpWidget(app(StartGate(gnssService: service)));
+    await tester.pumpWidget(
+      app(StartGate(gnssService: service, checkNotification: () async => true)),
+    );
     // Riwayat (tab tersembunyi) memuat dari berkas, jadi spinner-nya tidak
     // pernah berhenti di tes; cukup beberapa frame, bukan pumpAndSettle.
     await tester.pump();

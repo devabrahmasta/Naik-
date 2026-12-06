@@ -223,7 +223,10 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
                     Polyline(
                       points: route,
                       strokeWidth: 4,
-                      color: AppColors.route,
+                      // Biru + tepi putih: kontras di atas peta MBTiles oranye.
+                      color: AppColors.track,
+                      borderColor: Colors.white,
+                      borderStrokeWidth: 1.5,
                       pattern: const StrokePattern.dotted(),
                     ),
                   ],

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../explore/explore_screen.dart';
 import '../explore/home_screen.dart';
-import '../history/history_screen.dart';
+import '../tracking/history_screen.dart';
 import '../settings/settings_screen.dart';
 import '../tracking/tracking_models.dart';
 

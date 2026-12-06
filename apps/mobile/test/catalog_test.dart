@@ -61,46 +61,49 @@ void main() {
       expect(routes.map((r) => r.mountainName).toSet(), {'Gunung Merbabu'});
     });
 
-    test('database versi 1 di HP naik ke versi 2, waypoint tetap ada', () async {
-      final dir = Directory.systemTemp.createTempSync('hikenav_upgrade');
-      final path = '${dir.path}${Platform.pathSeparator}old.db';
-      // Buat database lama: versi 1 hanya punya tabel waypoints.
-      final old = await databaseFactoryFfi.openDatabase(
-        path,
-        options: OpenDatabaseOptions(
-          version: 1,
-          onCreate: (d, _) async {
-            await d.execute(
-              'CREATE TABLE waypoints (id INTEGER PRIMARY KEY AUTOINCREMENT, '
-              'name TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, '
-              'altitude REAL NOT NULL, time INTEGER NOT NULL)',
-            );
-            await d.insert('waypoints', {
-              'name': 'Pos 1',
-              'lat': -7.0,
-              'lon': 110.0,
-              'altitude': 2000.0,
-              'time': 0,
-            });
-          },
-        ),
-      );
-      await old.close();
+    test(
+      'database versi 1 di HP naik ke versi 2, waypoint tetap ada',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('hikenav_upgrade');
+        final path = '${dir.path}${Platform.pathSeparator}old.db';
+        // Buat database lama: versi 1 hanya punya tabel waypoints.
+        final old = await databaseFactoryFfi.openDatabase(
+          path,
+          options: OpenDatabaseOptions(
+            version: 1,
+            onCreate: (d, _) async {
+              await d.execute(
+                'CREATE TABLE waypoints (id INTEGER PRIMARY KEY AUTOINCREMENT, '
+                'name TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, '
+                'altitude REAL NOT NULL, time INTEGER NOT NULL)',
+              );
+              await d.insert('waypoints', {
+                'name': 'Pos 1',
+                'lat': -7.0,
+                'lon': 110.0,
+                'altitude': 2000.0,
+                'time': 0,
+              });
+            },
+          ),
+        );
+        await old.close();
 
-      final upgraded = SqliteAppDatabase(
-        factory: databaseFactoryFfi,
-        fileName: path,
-      );
-      await upgraded.insertRoute(
-        mountainName: 'Gunung Merbabu',
-        name: 'Jalur Selo',
-        gpx: simpleGpx,
-        importedAt: DateTime(2026, 12, 1),
-      );
-      expect((await upgraded.loadRoutes()).length, 1);
-      expect((await upgraded.loadWaypoints()).length, 1);
-      await upgraded.close();
-    });
+        final upgraded = SqliteAppDatabase(
+          factory: databaseFactoryFfi,
+          fileName: path,
+        );
+        await upgraded.insertRoute(
+          mountainName: 'Gunung Merbabu',
+          name: 'Jalur Selo',
+          gpx: simpleGpx,
+          importedAt: DateTime(2026, 12, 1),
+        );
+        expect((await upgraded.loadRoutes()).length, 1);
+        expect((await upgraded.loadWaypoints()).length, 1);
+        await upgraded.close();
+      },
+    );
 
     test('hapus jalur terakhir: gunung ikut hilang', () async {
       final id = await db.insertRoute(
@@ -261,12 +264,11 @@ void main() {
     catalog.database = MemoryRouteDatabase();
     await catalog.load();
 
-    await tester.pumpWidget(
-      HikeNavApp(home: Scaffold(body: HomeScreen(onSearch: () {}))),
-    );
+    await tester.pumpWidget(HikeNavApp(home: Scaffold(body: HomeScreen())));
     await tester.pumpAndSettle();
 
     expect(find.text('Belum ada jalur'), findsOneWidget);
     expect(find.text('Impor GPX'), findsWidgets);
+    expect(find.text('Download GPX gratis'), findsOneWidget);
   });
 }

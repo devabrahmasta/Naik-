@@ -36,18 +36,10 @@ class _AppShellState extends State<AppShell> {
     _tab = i;
   });
 
-  /// Kolom cari di Beranda: pindah ke Jelajah dan langsung buka keyboard.
-  void _openSearch() {
-    _select(1);
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _searchFocus.requestFocus(),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final pages = [
-      HomeScreen(onSearch: _openSearch),
+      const HomeScreen(),
       ExploreScreen(searchFocus: _searchFocus),
       HistoryScreen(key: ValueKey(_historyVersion), load: widget.loadHistory),
       const SettingsScreen(),

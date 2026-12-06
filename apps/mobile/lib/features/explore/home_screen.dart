@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/hike_widgets.dart';
@@ -27,6 +28,28 @@ Future<void> importAndOpen(BuildContext context, {String? mountainName}) async {
   if (trail != null && context.mounted) openTrail(context, trail);
 }
 
+/// Bagian README yang berisi tabel tautan unduh langsung GPX per jalur.
+/// Tautan di tabel itu mengunduh berkasnya begitu diketuk, jadi pengguna tidak
+/// perlu masuk ke folder GitHub.
+const gpxDownloadUrl =
+    'https://github.com/devabrahmasta/Naik-#contoh-jalur-gpx-gunung-merbabu';
+
+/// Buka halaman unduh GPX di browser (keluar dari aplikasi, perlu internet).
+Future<void> openGpxDownloadPage(BuildContext context) async {
+  var opened = false;
+  try {
+    opened = await launchUrl(
+      Uri.parse(gpxDownloadUrl),
+      mode: LaunchMode.externalApplication,
+    );
+  } catch (_) {} // tidak ada browser / platform channel di tes
+  if (!opened && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Tidak bisa membuka browser.')),
+    );
+  }
+}
+
 /// Teks ringkas satu jalur: jarak · total naik · jumlah titik.
 String trailSummary(Trail t) {
   final ascent = t.ascentMeters;
@@ -37,12 +60,10 @@ String trailSummary(Trail t) {
   ].join(' · ');
 }
 
-/// Layar 02 Beranda: header foto yang menciut saat digulir, kolom cari,
+/// Layar 02 Beranda: header foto yang menciut saat digulir, tombol cari jalur,
 /// baris kartu gunung dari katalog lokal (US-05), dan jalur terbaru.
 class HomeScreen extends StatefulWidget {
-  final VoidCallback onSearch; // membuka tab Jelajah
-
-  const HomeScreen({super.key, required this.onSearch});
+  const HomeScreen({super.key});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -91,7 +112,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   : SystemUiOverlayStyle.light,
               flexibleSpace: FlexibleSpaceBar(
                 collapseMode: CollapseMode.parallax,
-                background: _Header(onSearch: widget.onSearch),
+                background: const _Header(),
               ),
             ),
             SliverToBoxAdapter(
@@ -154,11 +175,18 @@ class _EmptyCatalog extends StatelessWidget {
             const Text('Belum ada jalur', style: AppTypography.headline),
             const SizedBox(height: 4),
             const Text(
-              'Impor berkas GPX jalur pendakian. Saat menyimpan, pilih atau '
-              'ketik nama gunungnya.',
+              'Belum punya GPX? Unduh gratis dari halaman resmi HikeNav, '
+              'lalu impor. Saat menyimpan, pilih atau ketik nama gunungnya.',
               style: AppTypography.caption,
             ),
             const SizedBox(height: 16),
+            PillButton(
+              label: 'Download GPX gratis',
+              icon: Icons.open_in_new_rounded,
+              style: PillStyle.tonal,
+              onPressed: () => openGpxDownloadPage(context),
+            ),
+            const SizedBox(height: 8),
             PillButton(
               label: 'Impor GPX',
               icon: Icons.file_upload_outlined,
@@ -172,9 +200,7 @@ class _EmptyCatalog extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  final VoidCallback onSearch;
-
-  const _Header({required this.onSearch});
+  const _Header();
 
   @override
   Widget build(BuildContext context) {
@@ -210,32 +236,10 @@ class _Header extends StatelessWidget {
                 style: AppTypography.body.copyWith(color: Colors.white),
               ),
               const SizedBox(height: 16),
-              Material(
-                color: AppColors.surface,
-                shape: const StadiumBorder(),
-                elevation: 2,
-                shadowColor: const Color(0x331F2A1C),
-                child: InkWell(
-                  customBorder: const StadiumBorder(),
-                  onTap: onSearch,
-                  child: const SizedBox(
-                    height: 52,
-                    child: Row(
-                      children: [
-                        SizedBox(width: 16),
-                        Icon(Icons.search_rounded, color: AppColors.ink2),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Cari gunung atau jalur',
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.body,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              PillButton(
+                label: 'Unduh contoh jalur GPX',
+                icon: Icons.travel_explore_rounded,
+                onPressed: () => openGpxDownloadPage(context),
               ),
             ],
           ),

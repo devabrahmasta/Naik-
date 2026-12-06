@@ -154,17 +154,14 @@ void main() {
     expect(find.text('Paket belum tersedia'), findsOneWidget);
   });
 
-  testWidgets('ketuk kolom cari di Beranda: Jelajah terbuka, kolom fokus', (
+  testWidgets('Beranda: tombol cari jalur lain, tanpa kolom cari', (
     tester,
   ) async {
     await tester.pumpWidget(app(AppShell(loadHistory: () async => [])));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Cari gunung atau jalur'));
-    await tester.pumpAndSettle();
-
-    final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.focusNode!.hasFocus, isTrue);
+    expect(find.text('Unduh contoh jalur GPX'), findsOneWidget);
+    expect(find.text('Cari gunung atau jalur'), findsNothing);
   });
 
   testWidgets('Beranda -> Gunung Merbabu -> Jalur Selo', (tester) async {

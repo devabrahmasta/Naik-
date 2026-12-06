@@ -17,9 +17,7 @@ import '../gnss/widgets/compass_widget.dart';
 import '../history/summary_screen.dart';
 import '../map/map_screen.dart';
 import '../map/offline_package.dart';
-import '../route/export_screen.dart';
 import '../route/fix_log_recorder.dart';
-import '../route/gpx_import.dart';
 import '../route/off_route_overlay.dart';
 import '../tracking/tracking_controller.dart';
 import '../tracking/tracking_controls_sheet.dart';
@@ -83,6 +81,18 @@ class _NavigationScreenState extends State<NavigationScreen> {
   late final bool _ownsService;
   late final TrackingController _controller;
   late final Future<String?> _mapPath;
+  // Tinggi isi sheet; sheet tidak boleh ditarik lebih tinggi dari isinya.
+  final GlobalKey _sheetContentKey = GlobalKey();
+  double _maxSheet = 0.85;
+
+  void _fitSheetToContent(double screenHeight) {
+    final box =
+        _sheetContentKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final fit = (box.size.height / screenHeight).clamp(_minSheet, 0.85);
+    if ((fit - _maxSheet).abs() > 0.005) setState(() => _maxSheet = fit);
+  }
+
   final DraggableScrollableController _sheetController =
       DraggableScrollableController();
   final FixGating _gating = FixGating(); // posisi untuk Tandai titik
@@ -198,29 +208,12 @@ class _NavigationScreenState extends State<NavigationScreen> {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
-  Future<void> _importGpx() async {
-    // GPX baru juga masuk katalog gunung (PRD US-05), lalu navigasi dibuka
-    // ulang dengan rute itu. Rekaman yang sedang berjalan ditawarkan untuk
-    // dilanjutkan oleh sheet rekaman.
-    final trail = await importGpxToCatalog(
-      context,
-      mountainName: widget.trail?.mountainName,
-    );
-    if (trail == null || !mounted) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (_) => NavigationScreen(
-          routeName: '${trail.mountainName} via ${trail.name}',
-          routePoints: trail.points,
-          trail: trail,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final height = MediaQuery.sizeOf(context).height;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _fitSheetToContent(height),
+    );
     final top = MediaQuery.paddingOf(context).top;
     final offRoute = _nav?.isOffRoute ?? false;
     final minSheet = _lowBatteryVisible
@@ -308,11 +301,12 @@ class _NavigationScreenState extends State<NavigationScreen> {
               controller: _sheetController,
               initialChildSize: minSheet,
               minChildSize: minSheet,
-              maxChildSize: 0.85,
+              maxChildSize: _maxSheet < minSheet ? minSheet : _maxSheet,
               snap: true,
               builder: (context, scroll) => SingleChildScrollView(
                 controller: scroll,
                 child: TrackingControlsSheet(
+                  key: _sheetContentKey,
                   controller: _controller,
                   routeName: widget.routeName,
                   markAction: MarkWaypointButton(gating: _gating),
@@ -335,8 +329,6 @@ class _NavigationScreenState extends State<NavigationScreen> {
                   extraSlot: _Tools(
                     onWaypoints: () =>
                         _push(WaypointListScreen(fixes: _service.fixStream)),
-                    onImport: _importGpx,
-                    onExport: () => _push(const ExportScreen()),
                   ),
                   onCompleted: (session) async => _openSummary(session),
                 ),
@@ -444,32 +436,35 @@ class _StatusBar extends StatelessWidget {
 /// Alat yang jarang dipakai saat berjalan, disembunyikan di sheet atas.
 class _Tools extends StatelessWidget {
   final VoidCallback onWaypoints;
-  final VoidCallback onImport;
-  final VoidCallback onExport;
 
-  const _Tools({
-    required this.onWaypoints,
-    required this.onImport,
-    required this.onExport,
-  });
+  const _Tools({required this.onWaypoints});
 
   @override
   Widget build(BuildContext context) {
-    Widget item(IconData icon, String label, VoidCallback onTap) => ListTile(
-      leading: Icon(icon, color: AppColors.primaryText),
-      title: Text(label, style: AppTypography.body),
-      trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.ink2),
-      onTap: onTap,
-    );
     return Material(
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
-          item(Icons.bookmark_border_rounded, 'Titik tersimpan', onWaypoints),
-          item(Icons.route_outlined, 'Impor rute GPX', onImport),
-          item(Icons.ios_share_rounded, 'Log & ekspor', onExport),
+          ListTile(
+            leading: const Icon(
+              Icons.bookmark_border_rounded,
+              color: AppColors.primaryText,
+            ),
+            title: const Text('Titik tersimpan', style: AppTypography.body),
+            // Menjelaskan tombol "Tandai titik" di atas.
+            subtitle: const Text(
+              'Lokasi yang kamu simpan dengan "Tandai titik", mis. pos, '
+              'sumber air, atau persimpangan. Bisa dicari lagi tanpa sinyal.',
+              style: AppTypography.caption,
+            ),
+            trailing: const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.ink2,
+            ),
+            onTap: onWaypoints,
+          ),
         ],
       ),
     );

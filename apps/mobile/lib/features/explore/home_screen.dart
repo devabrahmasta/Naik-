@@ -28,9 +28,11 @@ Future<void> importAndOpen(BuildContext context, {String? mountainName}) async {
   if (trail != null && context.mounted) openTrail(context, trail);
 }
 
-/// Halaman resmi tim HikeNav berisi berkas GPX jalur yang bisa diunduh gratis.
+/// Bagian README yang berisi tabel tautan unduh langsung GPX per jalur.
+/// Tautan di tabel itu mengunduh berkasnya begitu diketuk, jadi pengguna tidak
+/// perlu masuk ke folder GitHub.
 const gpxDownloadUrl =
-    'https://github.com/devabrahmasta/Naik-/tree/main/data/routes';
+    'https://github.com/devabrahmasta/Naik-#contoh-jalur-gpx-gunung-merbabu';
 
 /// Buka halaman unduh GPX di browser (keluar dari aplikasi, perlu internet).
 Future<void> openGpxDownloadPage(BuildContext context) async {
@@ -235,7 +237,7 @@ class _Header extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               PillButton(
-                label: 'Cari jalur pendakian lain',
+                label: 'Unduh contoh jalur GPX',
                 icon: Icons.travel_explore_rounded,
                 onPressed: () => openGpxDownloadPage(context),
               ),

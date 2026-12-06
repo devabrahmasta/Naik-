@@ -160,7 +160,7 @@ void main() {
     await tester.pumpWidget(app(AppShell(loadHistory: () async => [])));
     await tester.pumpAndSettle();
 
-    expect(find.text('Cari jalur pendakian lain'), findsOneWidget);
+    expect(find.text('Unduh contoh jalur GPX'), findsOneWidget);
     expect(find.text('Cari gunung atau jalur'), findsNothing);
   });
 

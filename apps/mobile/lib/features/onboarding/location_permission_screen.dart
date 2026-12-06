@@ -126,25 +126,11 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen>
                   minHeight: constraints.maxHeight - 36,
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: IconButton(
-                        tooltip: 'Kembali',
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.arrow_back_rounded),
-                        style: IconButton.styleFrom(
-                          backgroundColor: AppColors.surface,
-                          foregroundColor: AppColors.ink,
-                          minimumSize: const Size(48, 48),
-                          elevation: 2,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
                     Container(
-                      height: isWide ? 300 : 220,
+                      height: isWide ? 300 : 300,
                       decoration: BoxDecoration(
                         color: AppColors.tonal,
                         borderRadius: BorderRadius.circular(28),
@@ -159,7 +145,9 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen>
                     const SizedBox(height: 24),
                     Text(_title(state), style: AppTypography.title),
                     const SizedBox(height: 10),
-                    Text(_description(state), style: AppTypography.body),
+                    Text(_description(state), style: AppTypography.body, textAlign: TextAlign.center,),
+                    const SizedBox(height: 24),
+                    _buildActions(state, reduceMotion),
                     if (_showExplanation &&
                         state == GnssReadinessState.permissionDenied) ...[
                       const SizedBox(height: 12),
@@ -168,8 +156,6 @@ class _LocationPermissionScreenState extends State<LocationPermissionScreen>
                         style: AppTypography.caption,
                       ),
                     ],
-                    const SizedBox(height: 24),
-                    _buildActions(state, reduceMotion),
                   ],
                 ),
               ),

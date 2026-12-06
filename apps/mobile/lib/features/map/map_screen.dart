@@ -7,6 +7,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geo_core/geo_core.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../core/simulation/simulation.dart';
 import '../../core/theme/app_theme.dart';
 import '../gnss/gnss_service.dart';
 import '../route/map_actions.dart';
@@ -17,6 +18,11 @@ class OfflineMapScreen extends StatefulWidget {
   final GnssService? gnssService;
   final String? mbtilesPath;
   final List<GeoPoint> routePoints;
+  final List<GeoPoint> descentRoutePoints;
+  final List<GeoPoint> recordedTrackPoints;
+  final List<GpxCheckpoint> checkpoints;
+  final GeoPoint? summitPoint;
+  final bool simulating;
 
   /// true di layar Navigasi: bilah atas, koordinat, tombol tambahan, dan
   /// banner diurus layar Navigasi, jadi peta hanya menampilkan peta.
@@ -27,6 +33,11 @@ class OfflineMapScreen extends StatefulWidget {
     this.gnssService,
     this.mbtilesPath,
     this.routePoints = const [],
+    this.descentRoutePoints = const [],
+    this.recordedTrackPoints = const [],
+    this.checkpoints = const [],
+    this.summitPoint,
+    this.simulating = false,
     this.navigationMode = false,
   });
 
@@ -39,7 +50,7 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
   late final GnssService _service;
   late final bool _ownsService;
   final MapController _mapController = MapController();
-  final FixGating _gating = FixGating();
+  late final FixGating _gating;
 
   StreamSubscription<GnssFix>? _fixSubscription;
   StreamSubscription<GnssReadiness>? _readinessSubscription;
@@ -64,6 +75,7 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
 
+    _gating = createHikeGating(simulating: widget.simulating);
     _ownsService = widget.gnssService == null;
     _service = widget.gnssService ?? GnssService(mode: GnssSourceMode.hardware);
 
@@ -188,6 +200,12 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
     final route = widget.routePoints
         .map((point) => LatLng(point.lat, point.lon))
         .toList(growable: false);
+    final descentRoute = widget.descentRoutePoints
+        .map((point) => LatLng(point.lat, point.lon))
+        .toList(growable: false);
+    final track = widget.recordedTrackPoints
+        .map((point) => LatLng(point.lat, point.lon))
+        .toList(growable: false);
     final accepted = _acceptedFix;
 
     return Scaffold(
@@ -197,12 +215,19 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
             mapController: _mapController,
             options: MapOptions(
               initialCenter: _initialCenter,
-              initialZoom: route.isNotEmpty ? 14 : 12,
+              initialZoom: widget.navigationMode
+                  ? 17.0
+                  : (route.isNotEmpty ? 14 : 12),
               minZoom: 12,
-              maxZoom: 16,
+              maxZoom: 19,
               // PRD US-02: tanpa paket offline, peta berupa kanvas polos.
               // Tidak ada tile yang dimuat dari internet.
               backgroundColor: AppColors.bg,
+              onPositionChanged: (camera, hasGesture) {
+                if (hasGesture && _followingPosition) {
+                  setState(() => _followingPosition = false);
+                }
+              },
               onMapEvent: (event) {
                 final r = event.camera.rotation % 360;
                 if ((r - _mapRotation).abs() > 0.5) {
@@ -216,6 +241,20 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
                   tileProvider: _mapPackage!.provider,
                   minNativeZoom: 12,
                   maxNativeZoom: 16,
+                  maxZoom: 19,
+                ),
+              if (descentRoute.isNotEmpty)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: descentRoute,
+                      strokeWidth: 3.5,
+                      color: AppColors.accent,
+                      borderColor: Colors.white,
+                      borderStrokeWidth: 1.0,
+                      pattern: StrokePattern.dashed(segments: const [8, 6]),
+                    ),
+                  ],
                 ),
               if (route.isNotEmpty)
                 PolylineLayer(
@@ -229,6 +268,45 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
                       borderStrokeWidth: 1.5,
                       pattern: const StrokePattern.dotted(),
                     ),
+                  ],
+                ),
+              if (track.length >= 2)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: track,
+                      strokeWidth: 4.5,
+                      color: AppColors.primary,
+                      borderColor: Colors.white,
+                      borderStrokeWidth: 1.2,
+                    ),
+                  ],
+                ),
+              if (widget.checkpoints.isNotEmpty || widget.summitPoint != null)
+                MarkerLayer(
+                  markers: [
+                    for (final cp in widget.checkpoints)
+                      Marker(
+                        point: LatLng(cp.point.lat, cp.point.lon),
+                        width: 110,
+                        height: 36,
+                        alignment: Alignment.topCenter,
+                        child: _CheckpointPin(label: cp.name, isSummit: false),
+                      ),
+                    if (widget.summitPoint != null)
+                      Marker(
+                        point: LatLng(
+                          widget.summitPoint!.lat,
+                          widget.summitPoint!.lon,
+                        ),
+                        width: 110,
+                        height: 40,
+                        alignment: Alignment.topCenter,
+                        child: const _CheckpointPin(
+                          label: 'Puncak',
+                          isSummit: true,
+                        ),
+                      ),
                   ],
                 ),
               if (accepted != null)
@@ -357,7 +435,10 @@ class _OfflineMapScreenState extends State<OfflineMapScreen>
             bottom: widget.navigationMode ? 40 : (accepted == null ? 72 : 112),
             child: _IconButton(
               tooltip: 'Pusatkan posisi',
-              icon: Icons.my_location_rounded,
+              icon: _followingPosition
+                  ? Icons.my_location_rounded
+                  : Icons.location_searching_rounded,
+              iconColor: _followingPosition ? AppColors.primary : AppColors.ink,
               onPressed: _recenter,
             ),
           ),
@@ -445,12 +526,14 @@ class _IconButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onPressed;
   final double iconAngle; // radian, untuk jarum kompas
+  final Color iconColor;
 
   const _IconButton({
     required this.tooltip,
     required this.icon,
     required this.onPressed,
     this.iconAngle = 0,
+    this.iconColor = AppColors.ink,
   });
 
   @override
@@ -471,10 +554,61 @@ class _IconButton extends StatelessWidget {
           onPressed: onPressed,
           icon: Transform.rotate(
             angle: iconAngle,
-            child: Icon(icon, color: AppColors.ink),
+            child: Icon(icon, color: iconColor),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _CheckpointPin extends StatelessWidget {
+  final String label;
+  final bool isSummit;
+
+  const _CheckpointPin({required this.label, required this.isSummit});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: isSummit ? AppColors.accent : AppColors.surface,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: isSummit ? Colors.white : AppColors.primary,
+              width: 1.5,
+            ),
+            boxShadow: AppShadows.card,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isSummit ? Icons.flag_rounded : Icons.place_rounded,
+                size: 13,
+                color: isSummit ? Colors.white : AppColors.primary,
+              ),
+              const SizedBox(width: 3),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption.copyWith(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: isSummit ? Colors.white : AppColors.ink,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

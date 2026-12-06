@@ -202,7 +202,7 @@ void main() {
     expect(find.text('Gunung Sumbing'), findsNothing);
   });
 
-  testWidgets('Persiapan: Mulai baru aktif setelah semua butir tercentang', (
+  testWidgets('Persiapan: Mulai baru aktif setelah semua butir termasuk peta tercentang', (
     tester,
   ) async {
     final fixes = StreamController<GnssFix>.broadcast();
@@ -215,6 +215,7 @@ void main() {
     addTearDown(fixes.close);
     addTearDown(service.dispose);
 
+    // Tanpa peta offline, item Peta tidak tercentang dan Mulai tetap mati (2/4 -> 3/4).
     await tester.pumpWidget(
       app(
         PrepareScreen(
@@ -227,17 +228,48 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    // Loading GPS tampil, paket belum ada, tombol masih mati.
     expect(find.text('Mencari satelit…'), findsOneWidget);
-    expect(find.text('Peta offline belum diunduh'), findsOneWidget);
-    expect(find.text('Lengkapi daftar periksa (1/4)'), findsOneWidget);
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    expect(find.text('Lengkapi daftar periksa (0/4)'), findsOneWidget);
 
     fixes.add(fixAt(0));
     await tester.pump();
+    await tester.ensureVisible(find.byType(Checkbox).first);
     await tester.tap(find.byType(Checkbox).first);
+    await tester.ensureVisible(find.byType(Checkbox).last);
+    await tester.tap(find.byType(Checkbox).last);
     await tester.pump();
     expect(find.text('Lengkapi daftar periksa (3/4)'), findsOneWidget);
+    expect(find.text('Mulai pendakian'), findsNothing);
 
+    // Dengan peta offline siap, keempat butir lengkap dan Mulai pendakian aktif.
+    final fixes2 = StreamController<GnssFix>.broadcast();
+    final service2 = GnssService(
+      mode: GnssSourceMode.hardware,
+      nativeStateReader: () async =>
+          const GnssNativeState(hasPermission: true, isGpsEnabled: true),
+      customFixStream: fixes2.stream,
+    );
+    addTearDown(fixes2.close);
+    addTearDown(service2.dispose);
+
+    await tester.pumpWidget(
+      app(
+        PrepareScreen(
+          key: const ValueKey('with-map'),
+          trail: catalog.mountainNamed('Gunung Merbabu')!.trails.first,
+          gnssService: service2,
+          findMap: (_) async => '/tmp/merbabu/map.mbtiles',
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    fixes2.add(fixAt(1));
+    await tester.pump();
+    await tester.ensureVisible(find.byType(Checkbox).first);
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.ensureVisible(find.byType(Checkbox).last);
     await tester.tap(find.byType(Checkbox).last);
     await tester.pump();
     expect(find.text('Mulai pendakian'), findsOneWidget);

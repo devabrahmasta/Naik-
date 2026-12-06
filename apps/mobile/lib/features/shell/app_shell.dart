@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../explore/explore_screen.dart';
 import '../explore/home_screen.dart';
+import '../onboarding/safety_disclaimer.dart';
 import '../tracking/history_screen.dart';
 import '../settings/settings_screen.dart';
 import '../tracking/tracking_models.dart';
@@ -12,8 +13,13 @@ import '../tracking/tracking_models.dart';
 /// Paket offline (Unduhan) ada di Pengaturan.
 class AppShell extends StatefulWidget {
   final Future<List<TrackingSessionSnapshot>> Function() loadHistory;
+  final bool showStartupDisclaimer;
 
-  const AppShell({super.key, this.loadHistory = loadSavedHikes});
+  const AppShell({
+    super.key,
+    this.loadHistory = loadSavedHikes,
+    this.showStartupDisclaimer = true,
+  });
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -23,6 +29,16 @@ class _AppShellState extends State<AppShell> {
   int _tab = 0;
   int _historyVersion = 0; // naik tiap tab Riwayat dibuka, supaya dimuat ulang
   final FocusNode _searchFocus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.showStartupDisclaimer) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) showSafetyDisclaimerIfNeeded(context);
+      });
+    }
+  }
 
   @override
   void dispose() {

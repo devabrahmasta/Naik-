@@ -13,6 +13,21 @@
     </copyright>
     <link href="https://www.openstreetmap.org/relation/17254443" />
   </metadata>
+  <wpt lat="-7.4795447" lon="110.4590347">
+    <name>Pos 1</name>
+  </wpt>
+  <wpt lat="-7.4725039" lon="110.4543878">
+    <name>Pos 2</name>
+  </wpt>
+  <wpt lat="-7.4684855" lon="110.4515856">
+    <name>Pos 3</name>
+  </wpt>
+  <wpt lat="-7.4614286" lon="110.4439581">
+    <name>Sabana 1</name>
+  </wpt>
+  <wpt lat="-7.4536995" lon="110.4406173">
+    <name>Puncak Kenteng Songo</name>
+  </wpt>
   <trk>
     <name>Merbabu via Selo-Gancik (OSM; belum diverifikasi lapangan)</name>
     <trkseg>

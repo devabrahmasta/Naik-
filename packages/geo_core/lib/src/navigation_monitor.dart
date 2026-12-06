@@ -23,12 +23,14 @@ class NavigationState {
 /// Menyambungkan semua langkah per fix:
 /// gating (L1) -> jarak ke rute (L2) -> deteksi keluar jalur (L3) -> log (US-10).
 class NavigationMonitor {
-  final FixGating gating = FixGating();
+  final FixGating gating;
   final OffRouteDetector _detector = OffRouteDetector();
   final RouteDistanceCalculator _distance;
   final List<LogRow> log = [];
 
-  NavigationMonitor(Route route) : _distance = RouteDistanceCalculator(route);
+  NavigationMonitor(Route route, {FixGating? gating})
+    : gating = gating ?? FixGating(),
+      _distance = RouteDistanceCalculator(route);
 
   NavigationState onFix(GnssFix fix) {
     final g = gating.evaluate(fix);

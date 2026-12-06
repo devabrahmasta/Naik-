@@ -14,6 +14,18 @@
     <link href="https://www.openstreetmap.org/relation/17254447" />
     <link href="https://www.openstreetmap.org/way/1165092332" />
   </metadata>
+  <wpt lat="-7.4670122" lon="110.4183939">
+    <name>Pos 1</name>
+  </wpt>
+  <wpt lat="-7.4636120" lon="110.4223569">
+    <name>Pos 2</name>
+  </wpt>
+  <wpt lat="-7.4598595" lon="110.4288264">
+    <name>Pos 3</name>
+  </wpt>
+  <wpt lat="-7.4536995" lon="110.4406173">
+    <name>Puncak Kenteng Songo</name>
+  </wpt>
   <trk>
     <name>Merbabu via Suwanting (OSM; belum diverifikasi lapangan)</name>
     <trkseg>

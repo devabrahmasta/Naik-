@@ -140,6 +140,8 @@ void main() {
     );
     expect(suwanting.name, contains('Merbabu via Suwanting'));
     expect(suwanting.segments, hasLength(2));
+    expect(selo.waypoints.length, greaterThanOrEqualTo(4));
+    expect(selo.waypoints.first.name, 'Pos 1');
   });
 
   test(

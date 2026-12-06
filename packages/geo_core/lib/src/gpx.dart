@@ -4,13 +4,22 @@ import 'package:xml/xml.dart';
 
 import 'geo_point.dart';
 
+/// Penanda titik penting dari tag `<wpt>` di berkas GPX (mis. Pos 1, Puncak).
+class GpxCheckpoint {
+  final String name;
+  final GeoPoint point;
+
+  const GpxCheckpoint({required this.name, required this.point});
+}
+
 /// A reference route. Segments are kept apart: joining them would draw a
 /// false line across the gap and L3 would treat the gap as "on route".
 class Route {
   final String? name;
   final List<List<GeoPoint>> segments;
+  final List<GpxCheckpoint> waypoints;
 
-  const Route(this.name, this.segments);
+  const Route(this.name, this.segments, {this.waypoints = const []});
 }
 
 /// Ringkasan route GPX yang aman dipakai untuk katalog lokal.
@@ -197,6 +206,38 @@ GpxResult parseGpx(String text) {
     return const GpxError('Rute butuh minimal 2 titik berurutan.');
   }
 
+  final waypoints = <GpxCheckpoint>[];
+  var wptIdx = 0;
+  for (final el in root.findElements('wpt', namespaceUri: '*')) {
+    wptIdx++;
+    final lat = double.tryParse(el.getAttribute('lat') ?? '');
+    final lon = double.tryParse(el.getAttribute('lon') ?? '');
+    if (lat == null ||
+        lon == null ||
+        !lat.isFinite ||
+        !lon.isFinite ||
+        lat.abs() > 90 ||
+        lon.abs() > 180) {
+      return GpxError('Koordinat waypoint ke-$wptIdx tidak valid.');
+    }
+    final ele = double.tryParse(
+      el.getElement('ele', namespaceUri: '*')?.innerText.trim() ?? '',
+    );
+    final wpName = el.getElement('name', namespaceUri: '*')?.innerText.trim();
+    waypoints.add(
+      GpxCheckpoint(
+        name: (wpName == null || wpName.isEmpty) ? 'Pos $wptIdx' : wpName,
+        point: GeoPoint(lat, lon, ele != null && ele.isFinite ? ele : null),
+      ),
+    );
+  }
+
   final name = owner?.getElement('name', namespaceUri: '*')?.innerText.trim();
-  return GpxOk(Route(name == null || name.isEmpty ? null : name, segments));
+  return GpxOk(
+    Route(
+      name == null || name.isEmpty ? null : name,
+      segments,
+      waypoints: waypoints,
+    ),
+  );
 }

@@ -473,24 +473,180 @@ void main() {
     },
   );
 
-  testWidgets('SimJoystick menggeser ke atas memberi y > 0 dan lepas kembali (0, 0)', (
-    tester,
-  ) async {
-    final calls = <(double, double)>[];
-    await tester.pumpWidget(
-      app(
-        Scaffold(
-          body: Center(
-            child: SimJoystick(onChanged: (x, y) => calls.add((x, y))),
+  testWidgets(
+    'SimJoystick menggeser ke atas memberi y > 0 dan lepas kembali (0, 0)',
+    (tester) async {
+      final calls = <(double, double)>[];
+      await tester.pumpWidget(
+        app(
+          Scaffold(
+            body: Center(
+              child: SimJoystick(onChanged: (x, y) => calls.add((x, y))),
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.drag(find.byType(SimJoystick), const Offset(0, -30));
-    await tester.pumpAndSettle();
+      await tester.drag(find.byType(SimJoystick), const Offset(0, -30));
+      await tester.pumpAndSettle();
 
-    expect(calls.any((c) => c.$2 > 0), isTrue);
-    expect(calls.last, (0.0, 0.0));
-  });
+      expect(calls.any((c) => c.$2 > 0), isTrue);
+      expect(calls.last, (0.0, 0.0));
+    },
+  );
+
+  testWidgets(
+    'PrepareScreen menampilkan pemilih jalur turun (PP / jalur lain)',
+    (tester) async {
+      final db = MemoryRouteDatabase();
+      catalog.database = db;
+      await db.insertRoute(
+        mountainName: 'Merbabu',
+        name: 'Via Selo',
+        gpx: sampleGpx(-7.48, 110.45),
+        importedAt: DateTime(2026, 12, 1),
+      );
+      await db.insertRoute(
+        mountainName: 'Merbabu',
+        name: 'Via Suwanting',
+        gpx: sampleGpx(-7.47, 110.40),
+        importedAt: DateTime(2026, 12, 2),
+      );
+      await catalog.load();
+
+      final selo = catalog.allTrails.firstWhere((t) => t.name == 'Via Selo');
+      final fixes = StreamController<GnssFix>.broadcast();
+      final service = GnssService(
+        mode: GnssSourceMode.replay,
+        customFixStream: fixes.stream,
+      );
+      addTearDown(service.dispose);
+      addTearDown(fixes.close);
+
+      await tester.pumpWidget(
+        app(
+          PrepareScreen(
+            trail: selo,
+            gnssService: service,
+            findMap: (_) async => null,
+          ),
+        ),
+      );
+      await tester.pump();
+      fixes.add(fixAt(1));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Jalur turun'), findsOneWidget);
+      expect(
+        find.text('Sama dengan jalur naik (Pulang-Pergi)'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Sama dengan jalur naik (Pulang-Pergi)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Via Suwanting'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Turun lewat Via Suwanting'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'NavigationScreen menampilkan jarak Pos/Puncak dan menyembunyikan ubah jalur saat turun >= 10%',
+    (tester) async {
+      final p0 = const GeoPoint(-7.4800, 110.4600, 1800);
+      final plane = LocalPlane(originLat: p0.lat, originLon: p0.lon);
+      final (latPos1, lonPos1) = plane.unproject(const LocalPoint(0, 400));
+      final (latPeak, lonPeak) = plane.unproject(const LocalPoint(0, 1000));
+      final (latDown15, lonDown15) = plane.unproject(const LocalPoint(0, 850));
+
+      final trail = Trail(
+        id: 1,
+        name: 'Via Selo',
+        mountainName: 'Merbabu',
+        points: [p0, GeoPoint(latPeak, lonPeak, 3100)],
+        checkpoints: [
+          GpxCheckpoint(name: 'Pos 1', point: GeoPoint(latPos1, lonPos1, 2200)),
+          GpxCheckpoint(
+            name: 'Puncak',
+            point: GeoPoint(latPeak, lonPeak, 3100),
+          ),
+        ],
+        importedAt: DateTime(2026, 12, 6),
+      );
+
+      final fixes = StreamController<GnssFix>.broadcast();
+      final service = GnssService(
+        mode: GnssSourceMode.replay,
+        customFixStream: fixes.stream,
+      );
+      addTearDown(service.dispose);
+      addTearDown(fixes.close);
+
+      await tester.pumpWidget(
+        app(
+          NavigationScreen(
+            routeName: 'Merbabu via Selo',
+            routePoints: trail.points,
+            trail: trail,
+            gnssService: service,
+            storage: InMemoryTrackingStorage(),
+            manageService: false,
+            recordLog: false,
+            findMap: (_) async => null,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Awal naik: target Pos 1 & Puncak tampil, tombol Turun: PP tampil.
+      fixes.add(
+        GnssFix(
+          latitude: p0.lat,
+          longitude: p0.lon,
+          altitude: 1800,
+          accuracy: 6,
+          speed: 2,
+          bearing: 0,
+          satellitesUsed: 10,
+          timestamp: DateTime(2026, 12, 6, 8, 0, 1),
+        ),
+      );
+      await tester.pump();
+      expect(find.textContaining('Pos 1'), findsOneWidget);
+      expect(find.textContaining('Puncak'), findsWidgets);
+      expect(find.text('Turun: PP'), findsOneWidget);
+
+      // Tiba di puncak, lalu turun 15% (150 m dari puncak).
+      fixes.add(
+        GnssFix(
+          latitude: latPeak,
+          longitude: lonPeak,
+          altitude: 3100,
+          accuracy: 6,
+          speed: 2,
+          bearing: 0,
+          satellitesUsed: 10,
+          timestamp: DateTime(2026, 12, 6, 8, 0, 2),
+        ),
+      );
+      await tester.pump();
+      fixes.add(
+        GnssFix(
+          latitude: latDown15,
+          longitude: lonDown15,
+          altitude: 2900,
+          accuracy: 6,
+          speed: 2,
+          bearing: 180,
+          satellitesUsed: 10,
+          timestamp: DateTime(2026, 12, 6, 8, 0, 3),
+        ),
+      );
+      await tester.pump();
+
+      // Tombol ubah jalur turun hilang saat progres >= 10%.
+      expect(find.text('Turun: PP'), findsNothing);
+    },
+  );
 }

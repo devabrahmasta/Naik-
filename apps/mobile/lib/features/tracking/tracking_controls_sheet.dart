@@ -38,8 +38,7 @@ class TrackingBackGuard extends StatelessWidget {
               context,
               icon: Icons.warning_amber_rounded,
               title: 'Akhiri rekaman?',
-              message:
-                  'Rekaman sedang berjalan. Keluar dari layar ini akan mengakhiri rekaman dan menyimpannya ke Riwayat.',
+              message: 'Rekaman sedang berjalan. Keluar dari layar ini akan mengakhiri rekaman dan menyimpannya ke Riwayat.',
               cancelLabel: 'Lanjut mendaki',
               confirmLabel: 'Akhiri rekaman',
               danger: true,
@@ -71,6 +70,9 @@ class TrackingControlsSheet extends StatefulWidget {
   /// dan "Akhiri" baru muncul setelah dijeda agar tidak tertekan tak sengaja.
   final Widget? markAction;
 
+  /// Isi ringkas di antara metrik dan tombol aksi (mis. jarak pos/puncak).
+  final Widget? targetSlot;
+
   /// Isi tambahan di bagian bawah sheet (terlihat saat sheet ditarik ke atas).
   final Widget? extraSlot;
 
@@ -90,6 +92,7 @@ class TrackingControlsSheet extends StatefulWidget {
     this.compassSlot,
     this.onCompleted,
     this.markAction,
+    this.targetSlot,
     this.extraSlot,
     this.batteryReader,
     this.batteryStream,
@@ -151,22 +154,16 @@ class _TrackingControlsSheetState extends State<TrackingControlsSheet> {
 
   void _initBatteryMonitoring() {
     final reader = widget.batteryReader ?? GnssChannel.getBatteryState;
-    reader().then(
-      (state) {
-        if (!mounted || state == null) return;
-        _applyBatteryState(state);
-      },
-      onError: (Object _) {},
-    );
+    reader().then((state) {
+      if (!mounted || state == null) return;
+      _applyBatteryState(state);
+    }, onError: (Object _) {});
 
     final stream = widget.batteryStream ?? GnssChannel.batteryStream;
-    _batterySub = stream.listen(
-      (state) {
-        if (!mounted) return;
-        _applyBatteryState(state);
-      },
-      onError: (Object _) {},
-    );
+    _batterySub = stream.listen((state) {
+      if (!mounted) return;
+      _applyBatteryState(state);
+    }, onError: (Object _) {});
   }
 
   void _applyBatteryState(BatteryState next) {
@@ -277,6 +274,10 @@ class _TrackingControlsSheetState extends State<TrackingControlsSheet> {
               widget.markAction != null
                   ? _CompactMetrics(metrics: metrics)
                   : _MetricRow(metrics: metrics),
+              if (widget.targetSlot != null) ...[
+                const SizedBox(height: 10),
+                widget.targetSlot!,
+              ],
               const SizedBox(height: 12),
               _ActionButtons(
                 markAction: widget.markAction,
@@ -350,9 +351,7 @@ class _RecoveryBanner extends StatelessWidget {
               ),
               OutlinedButton(
                 onPressed: onDiscard,
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 48),
-                ),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
                 child: const Text('Hapus'),
               ),
             ],
@@ -509,25 +508,29 @@ class _CompactMetrics extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget stat(String value, String label) => Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                style: AppTypography.tabular(AppTypography.title),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              Text(label, style: AppTypography.caption),
-            ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            style: AppTypography.tabular(AppTypography.title),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-        );
+          Text(label, style: AppTypography.caption),
+        ],
+      ),
+    );
     return Row(
       children: [
-        stat(TrackingControlsSheet.formatDuration(metrics.movingDuration),
-            'Waktu bergerak'),
-        stat(TrackingControlsSheet.formatDistance(metrics.distanceMeters),
-            'Jarak'),
+        stat(
+          TrackingControlsSheet.formatDuration(metrics.movingDuration),
+          'Waktu bergerak',
+        ),
+        stat(
+          TrackingControlsSheet.formatDistance(metrics.distanceMeters),
+          'Jarak',
+        ),
         stat('+${metrics.totalAscentMeters.round()} m', 'Naik'),
       ],
     );
@@ -601,7 +604,9 @@ class _ActionButtons extends StatelessWidget {
               onPressed: isPaused ? onResume : onPause,
               style: FilledButton.styleFrom(
                 backgroundColor: isPaused ? AppColors.primary : AppColors.tonal,
-                foregroundColor: isPaused ? Colors.white : AppColors.primaryText,
+                foregroundColor: isPaused
+                    ? Colors.white
+                    : AppColors.primaryText,
                 shape: const StadiumBorder(),
               ),
               icon: Icon(

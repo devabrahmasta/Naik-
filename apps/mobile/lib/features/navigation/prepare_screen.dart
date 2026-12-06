@@ -11,6 +11,7 @@ import '../map/package_catalog.dart';
 import '../map/package_download_screen.dart';
 import '../route/catalog.dart';
 import '../gnss/gnss_service.dart';
+import 'descent_trail_picker_sheet.dart';
 import 'navigation_screen.dart';
 
 /// Layar 06 Persiapan mendaki. "Mulai pendakian" baru aktif setelah semua
@@ -41,6 +42,7 @@ class _PrepareScreenState extends State<PrepareScreen> {
   bool? _offlineMap; // null = masih memeriksa
   bool _battery = false;
   bool _toldSomeone = false;
+  Trail? _descentTrail; // null = Pulang-Pergi (jalur yang sama)
 
   @override
   void initState() {
@@ -68,8 +70,14 @@ class _PrepareScreenState extends State<PrepareScreen> {
   }
 
   Future<void> _loadOfflineMap() async {
-    final path = await widget.findMap(widget.trail);
-    if (mounted) setState(() => _offlineMap = path != null);
+    final ascentPath = await widget.findMap(widget.trail);
+    final descent = _descentTrail;
+    var ok = ascentPath != null;
+    if (ok && descent != null && descent.packageAvailable) {
+      final descentPath = await widget.findMap(descent);
+      ok = descentPath != null;
+    }
+    if (mounted) setState(() => _offlineMap = ok);
   }
 
   Future<void> _recheckOfflineMap() async {
@@ -109,6 +117,24 @@ class _PrepareScreenState extends State<PrepareScreen> {
   int get _doneCount =>
       [_gpsOk, _mapOk, _battery, _toldSomeone].where((d) => d).length;
 
+  Future<void> _pickDescentTrail() async {
+    final mountainTrails =
+        catalog.mountainNamed(widget.trail.mountainName)?.trails ??
+        [widget.trail];
+    final res = await showDescentTrailPicker(
+      context,
+      ascentTrail: widget.trail,
+      selectedDescent: _descentTrail,
+      mountainTrails: mountainTrails,
+    );
+    if (!res.confirmed || !mounted) return;
+    setState(() {
+      _descentTrail = res.descentTrail;
+      _offlineMap = null;
+    });
+    await _loadOfflineMap();
+  }
+
   void _start() {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
@@ -116,6 +142,7 @@ class _PrepareScreenState extends State<PrepareScreen> {
           routeName: '${widget.trail.mountainName} via ${widget.trail.name}',
           routePoints: widget.trail.points, // garis rute dari GPX (US-05)
           trail: widget.trail,
+          descentTrail: _descentTrail,
         ),
       ),
     );
@@ -145,6 +172,35 @@ class _PrepareScreenState extends State<PrepareScreen> {
           Text(
             '${widget.trail.name} · ${widget.trail.mountainName}',
             style: AppTypography.caption,
+          ),
+          const SizedBox(height: 20),
+          const Text('Jalur turun', style: AppTypography.headline),
+          const SizedBox(height: 8),
+          SurfaceCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: ListTile(
+              leading: const Icon(
+                Icons.swap_calls_rounded,
+                color: AppColors.primaryText,
+              ),
+              title: Text(
+                _descentTrail == null
+                    ? 'Sama dengan jalur naik (Pulang-Pergi)'
+                    : 'Turun lewat ${_descentTrail!.name}',
+                style: AppTypography.label,
+              ),
+              subtitle: Text(
+                _descentTrail == null
+                    ? '${widget.trail.name} · ketuk untuk pilih jalur lain'
+                    : '${formatKm(_descentTrail!.distanceKm)} km · ketuk untuk ubah',
+                style: AppTypography.caption,
+              ),
+              trailing: const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.ink2,
+              ),
+              onTap: _pickDescentTrail,
+            ),
           ),
           const SizedBox(height: 20),
           const Text('Dicek otomatis', style: AppTypography.headline),

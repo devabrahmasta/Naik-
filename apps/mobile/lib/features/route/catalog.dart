@@ -32,6 +32,7 @@ class Trail {
   final String name;
   final String mountainName;
   final List<GeoPoint> points;
+  final List<GpxCheckpoint> checkpoints;
   final DateTime importedAt;
 
   const Trail({
@@ -39,6 +40,7 @@ class Trail {
     required this.name,
     required this.mountainName,
     required this.points,
+    this.checkpoints = const [],
     required this.importedAt,
   });
 
@@ -88,6 +90,25 @@ class Trail {
     final eles = _elevations;
     if (eles.isEmpty) return null;
     return eles.reduce((a, b) => a > b ? a : b).round();
+  }
+
+  /// Titik puncak otomatis: `<wpt>` bernama puncak/summit bila ada, lalu titik
+  /// elevasi tertinggi, atau titik akhir jalur naik bila GPX tanpa elevasi.
+  GeoPoint? get summitPoint {
+    if (points.isEmpty) return null;
+    for (final cp in checkpoints) {
+      final lower = cp.name.toLowerCase();
+      if (lower.contains('puncak') || lower.contains('summit')) {
+        return cp.point;
+      }
+    }
+    GeoPoint? bestEle;
+    for (final p in points) {
+      if (p.ele != null && (bestEle == null || p.ele! > bestEle.ele!)) {
+        bestEle = p;
+      }
+    }
+    return bestEle ?? points.last;
   }
 
   /// Paket area dari `catalog.json` yang mencakup seluruh rute ini (US-03).
@@ -158,7 +179,9 @@ class CatalogStore extends ChangeNotifier {
     final byName = <String, List<Trail>>{};
     final names = <String, String>{}; // huruf kecil -> ejaan asli
     for (final r in rows) {
-      final points = routePoints(r.gpx);
+      final parsed = parseGpx(r.gpx);
+      if (parsed is! GpxOk) continue;
+      final points = [for (final s in parsed.route.segments) ...s];
       if (points.length < 2) continue; // tidak terjadi bila lolos impor
       final key = r.mountainName.toLowerCase();
       names.putIfAbsent(key, () => r.mountainName);
@@ -170,6 +193,7 @@ class CatalogStore extends ChangeNotifier {
               name: r.name,
               mountainName: names[key]!,
               points: points,
+              checkpoints: parsed.route.waypoints,
               importedAt: r.importedAt,
             ),
           );

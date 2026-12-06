@@ -17,6 +17,8 @@ class OffRouteOverlay extends StatefulWidget {
   final AlertService? alerts; // null = getar + notifikasi sungguhan
   final double topPadding; // jarak banner dari atas (di bawah bilah status)
   final double bottomPadding; // jarak pil Mengerti dari bawah
+  final double understandLeftPadding;
+  final double gatingVMax;
   final ValueChanged<geo.NavigationState>? onState; // untuk panah kompas
 
   const OffRouteOverlay({
@@ -26,6 +28,8 @@ class OffRouteOverlay extends StatefulWidget {
     this.alerts,
     this.topPadding = 8,
     this.bottomPadding = 16,
+    this.understandLeftPadding = 16,
+    this.gatingVMax = 5.0,
     this.onState,
   });
 
@@ -34,7 +38,7 @@ class OffRouteOverlay extends StatefulWidget {
 }
 
 class _OffRouteOverlayState extends State<OffRouteOverlay> {
-  late final geo.NavigationMonitor _monitor;
+  late geo.NavigationMonitor _monitor;
   late final AlertService _alerts;
   StreamSubscription<geo.GnssFix>? _subscription;
 
@@ -46,9 +50,27 @@ class _OffRouteOverlayState extends State<OffRouteOverlay> {
   @override
   void initState() {
     super.initState();
-    _monitor = geo.NavigationMonitor(geo.Route(null, [widget.routePoints]));
+    _monitor = geo.NavigationMonitor(
+      geo.Route(null, [widget.routePoints]),
+      gating: geo.FixGating(vMax: widget.gatingVMax),
+    );
     _alerts = widget.alerts ?? DeviceAlertService();
     _subscription = widget.fixes.listen(_onFix);
+  }
+
+  @override
+  void didUpdateWidget(covariant OffRouteOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.routePoints, widget.routePoints) ||
+        oldWidget.gatingVMax != widget.gatingVMax) {
+      _monitor = geo.NavigationMonitor(
+        geo.Route(null, [widget.routePoints]),
+        gating: geo.FixGating(vMax: widget.gatingVMax),
+      );
+      _isOffRoute = false;
+      _isWeakSignal = false;
+      _understood = false;
+    }
   }
 
   void _onFix(geo.GnssFix fix) {
@@ -118,7 +140,7 @@ class _OffRouteOverlayState extends State<OffRouteOverlay> {
         ),
         if (showOffRoute)
           Positioned(
-            left: 16,
+            left: widget.understandLeftPadding,
             right: 16,
             bottom: 0,
             child: SafeArea(

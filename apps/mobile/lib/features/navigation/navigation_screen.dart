@@ -27,6 +27,8 @@ import '../tracking/tracking_storage.dart';
 import '../waypoint/mark_waypoint_button.dart';
 import '../waypoint/waypoint_list_screen.dart';
 import '../waypoint/waypoint_store.dart';
+import 'descent_trail_picker_sheet.dart';
+import 'hike_route_plan.dart';
 
 /// Lokasi map.mbtiles paket jalur ini bila sudah diunduh (US-02, US-03).
 Future<String?> offlineMapPath(Trail? trail) async {
@@ -50,6 +52,7 @@ class NavigationScreen extends StatefulWidget {
   final String routeName;
   final List<GeoPoint> routePoints;
   final Trail? trail;
+  final Trail? descentTrail;
   final GnssService? gnssService; // diisi di tes
   final TrackingStorage? storage; // diisi di tes
   final bool manageService; // false di tes (tanpa platform channel)
@@ -61,6 +64,7 @@ class NavigationScreen extends StatefulWidget {
     required this.routeName,
     this.routePoints = const [],
     this.trail,
+    this.descentTrail,
     this.gnssService,
     this.storage,
     this.manageService = true,
@@ -73,11 +77,12 @@ class NavigationScreen extends StatefulWidget {
 }
 
 class _NavigationScreenState extends State<NavigationScreen> {
-  static const _minSheet = 0.27;
-  static const _minSheetWithBatteryBanner = 0.39;
+  static const _minSheet = 0.32;
+  static const _minSheetWithBatteryBanner = 0.43;
 
   late final bool _simulating;
   late final List<GeoPoint> _route;
+  HikePlanController? _hikePlan;
   SimulatedJoystickGnss? _joystick;
   late final GnssService _service;
   late final bool _ownsService;
@@ -97,7 +102,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
 
   final DraggableScrollableController _sheetController =
       DraggableScrollableController();
-  final FixGating _gating = FixGating(); // posisi untuk Tandai titik
+  late final FixGating _gating; // posisi untuk Tandai titik
   final FixLogRecorder _recorder = FixLogRecorder(appDatabase);
   StreamSubscription<GnssFix>? _fixSub;
 
@@ -110,14 +115,23 @@ class _NavigationScreenState extends State<NavigationScreen> {
   void initState() {
     super.initState();
     _simulating = simulationMode.value && widget.gnssService == null;
-    // Rute selalu dari GPX (PRD: GPX-only). Di mode simulasi, posisi buatan
-    // berjalan menyusuri rute GPX ini lalu menyimpang.
+    _gating = createHikeGating(simulating: _simulating);
+    // Rute selalu dari GPX (PRD: GPX-only).
     _route = widget.routePoints.isNotEmpty
         ? widget.routePoints
         : (widget.trail?.points ?? const []);
+    if (_route.length >= 2) {
+      _hikePlan = HikePlanController(
+        ascentPoints: _route,
+        ascentCheckpoints: widget.trail?.checkpoints ?? const [],
+        summitPoint: widget.trail?.summitPoint,
+        descentTrail: widget.descentTrail,
+      );
+    }
     _ownsService = widget.gnssService == null;
     if (_simulating && _route.length >= 2) {
-      _joystick = SimulatedJoystickGnss(_route);
+      final elePoints = [..._route, ...?_hikePlan?.descentPoints];
+      _joystick = SimulatedJoystickGnss(elePoints);
     }
     _service =
         widget.gnssService ??
@@ -127,10 +141,12 @@ class _NavigationScreenState extends State<NavigationScreen> {
     _controller = TrackingController(
       gnssService: _service,
       storage: widget.storage,
+      gating: createHikeGating(simulating: _simulating),
       manageServiceLifecycle: widget.manageService && !_simulating,
     );
     _fixSub = _service.fixStream.listen((fix) {
       _gating.evaluate(fix);
+      _hikePlan?.onFix(fix);
       if (mounted) setState(() => _lastFix = fix);
     });
     if (widget.recordLog) {
@@ -185,8 +201,28 @@ class _NavigationScreenState extends State<NavigationScreen> {
     _controller.dispose();
     if (_simulating) stopSimulationSensors();
     _joystick?.dispose();
+    _hikePlan?.dispose();
     if (_ownsService) _service.dispose();
     super.dispose();
+  }
+
+  Future<void> _changeDescentTrail() async {
+    final plan = _hikePlan;
+    final ascentTrail = widget.trail;
+    if (plan == null || !plan.canChangeDescentTrail || ascentTrail == null) {
+      return;
+    }
+    final mountainTrails =
+        catalog.mountainNamed(ascentTrail.mountainName)?.trails ??
+        [ascentTrail];
+    final res = await showDescentTrailPicker(
+      context,
+      ascentTrail: ascentTrail,
+      selectedDescent: plan.descentTrail,
+      mountainTrails: mountainTrails,
+    );
+    if (!res.confirmed || !mounted) return;
+    plan.setDescentTrail(res.descentTrail);
   }
 
   void _onLowBatteryVisibilityChanged(bool visible) {
@@ -246,33 +282,67 @@ class _NavigationScreenState extends State<NavigationScreen> {
                         if (snap.connectionState != ConnectionState.done) {
                           return const _MapLoading();
                         }
-                        return OfflineMapScreen(
-                          gnssService: _service,
-                          routePoints: _route,
-                          mbtilesPath: snap.data,
-                          navigationMode: true,
+                        return ListenableBuilder(
+                          listenable: Listenable.merge([
+                            _controller,
+                            ?_hikePlan,
+                          ]),
+                          builder: (context, _) {
+                            final plan = _hikePlan;
+                            final descent =
+                                plan != null && !plan.isSameRouteRoundTrip
+                                ? plan.descentPoints
+                                : const <GeoPoint>[];
+                            return OfflineMapScreen(
+                              gnssService: _service,
+                              routePoints: _route,
+                              descentRoutePoints: descent,
+                              recordedTrackPoints: [
+                                for (final tp in _controller.trackPoints)
+                                  tp.point,
+                              ],
+                              checkpoints: plan?.activeCheckpoints ?? const [],
+                              summitPoint: plan?.summitPoint,
+                              simulating: _simulating,
+                              mbtilesPath: snap.data,
+                              navigationMode: true,
+                            );
+                          },
                         );
                       },
                     ),
                   ),
                   if (_route.length >= 2)
                     Positioned.fill(
-                      child: OffRouteOverlay(
-                        fixes: _service.fixStream,
-                        routePoints: _route,
-                        topPadding: 72,
-                        bottomPadding: 40, // di atas tepi sheet
-                        onState: (s) {
-                          if (mounted) setState(() => _nav = s);
-                        },
+                      child: ListenableBuilder(
+                        listenable: Listenable.merge([?_hikePlan]),
+                        builder: (context, _) => OffRouteOverlay(
+                          fixes: _service.fixStream,
+                          routePoints: _hikePlan?.activeRoutePoints ?? _route,
+                          topPadding: (_offline == false && _lastFix != null)
+                              ? 108
+                              : 72,
+                          bottomPadding: 40, // di atas tepi sheet
+                          understandLeftPadding: _joystick != null ? 160 : 16,
+                          gatingVMax: _simulating ? 100.0 : 5.0,
+                          onState: (s) {
+                            if (mounted) setState(() => _nav = s);
+                          },
+                        ),
                       ),
                     ),
-                  if (_joystick != null)
+                  if (_joystick != null) ...[
+                    const Positioned(
+                      left: 16,
+                      bottom: 192,
+                      child: SimSpeedPill(),
+                    ),
                     Positioned(
                       left: 16,
                       bottom: 56,
                       child: SimJoystick(onChanged: _joystick!.setDirection),
                     ),
+                  ],
                 ],
               ),
             ),
@@ -322,6 +392,17 @@ class _NavigationScreenState extends State<NavigationScreen> {
                   controller: _controller,
                   routeName: widget.routeName,
                   markAction: MarkWaypointButton(gating: _gating),
+                  targetSlot: _hikePlan == null
+                      ? null
+                      : ListenableBuilder(
+                          listenable: _hikePlan!,
+                          builder: (context, _) => _HikeTargetBar(
+                            plan: _hikePlan!,
+                            onChangeDescent: widget.trail == null
+                                ? null
+                                : _changeDescentTrail,
+                          ),
+                        ),
                   onLowBatteryVisibilityChanged: _onLowBatteryVisibilityChanged,
                   compassSlot: StreamBuilder<CompassReading>(
                     stream: _service.compassReadingStream,
@@ -338,9 +419,17 @@ class _NavigationScreenState extends State<NavigationScreen> {
                           : null,
                     ),
                   ),
-                  extraSlot: _Tools(
-                    onWaypoints: () =>
-                        _push(WaypointListScreen(fixes: _service.fixStream)),
+                  extraSlot: ListenableBuilder(
+                    listenable: Listenable.merge([?_hikePlan]),
+                    builder: (context, _) => _Tools(
+                      onWaypoints: () =>
+                          _push(WaypointListScreen(fixes: _service.fixStream)),
+                      onMarkSummit:
+                          _hikePlan != null &&
+                              _hikePlan!.phase == HikePhase.ascending
+                          ? _hikePlan!.markAtSummitManually
+                          : null,
+                    ),
                   ),
                   onCompleted: (session) async => _openSummary(session),
                 ),
@@ -448,8 +537,9 @@ class _StatusBar extends StatelessWidget {
 /// Alat yang jarang dipakai saat berjalan, disembunyikan di sheet atas.
 class _Tools extends StatelessWidget {
   final VoidCallback onWaypoints;
+  final VoidCallback? onMarkSummit;
 
-  const _Tools({required this.onWaypoints});
+  const _Tools({required this.onWaypoints, this.onMarkSummit});
 
   @override
   Widget build(BuildContext context) {
@@ -459,6 +549,25 @@ class _Tools extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
+          if (onMarkSummit != null) ...[
+            ListTile(
+              leading: const Icon(
+                Icons.flag_rounded,
+                color: AppColors.primaryText,
+              ),
+              title: const Text('Tiba di puncak', style: AppTypography.body),
+              subtitle: const Text(
+                'Tandai sudah di puncak untuk memulai navigasi jalur turun.',
+                style: AppTypography.caption,
+              ),
+              trailing: const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.ink2,
+              ),
+              onTap: onMarkSummit,
+            ),
+            const Divider(height: 1),
+          ],
           ListTile(
             leading: const Icon(
               Icons.bookmark_border_rounded,
@@ -477,6 +586,124 @@ class _Tools extends StatelessWidget {
             ),
             onTap: onWaypoints,
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HikeTargetBar extends StatelessWidget {
+  final HikePlanController plan;
+  final VoidCallback? onChangeDescent;
+
+  const _HikeTargetBar({required this.plan, this.onChangeDescent});
+
+  static String _fmt(double meters) {
+    if (meters >= 1000) {
+      return '${(meters / 1000).toStringAsFixed(2).replaceAll('.', ',')} km';
+    }
+    return '${meters.round()} m';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = plan.currentProgress;
+    final nextCp = progress?.nextCheckpoint;
+    final String targetLabel;
+    if (plan.phase == HikePhase.atSummit) {
+      targetLabel = 'Di puncak';
+    } else if (plan.phase == HikePhase.descending) {
+      final rem = progress?.remainingToSummitMeters ?? 0;
+      final pct = (plan.descentProgress * 100).round();
+      targetLabel = 'Turun $pct% · Basecamp ${_fmt(rem)} lagi';
+    } else {
+      final rem = progress?.remainingToSummitMeters;
+      targetLabel = rem == null
+          ? 'Menuju puncak'
+          : 'Puncak · ${_fmt(rem)} lagi';
+    }
+
+    final descentName = plan.isSameRouteRoundTrip
+        ? 'PP'
+        : plan.descentTrail!.name;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (nextCp != null)
+                  Text(
+                    nextCp.reached
+                        ? 'Tiba di ${nextCp.name}'
+                        : '${nextCp.name} · ${_fmt(nextCp.remainingMeters)} lagi',
+                    style: AppTypography.label.copyWith(
+                      color: AppColors.primaryText,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                Text(
+                  targetLabel,
+                  style: nextCp == null
+                      ? AppTypography.label
+                      : AppTypography.caption,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          // Tombol hilang otomatis saat jalur turun terkunci (>= 10%),
+          // dan muncul kembali bila pendaki kembali ke area puncak.
+          if (plan.canChangeDescentTrail && onChangeDescent != null)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 170),
+              child: Material(
+                color: AppColors.tonal,
+                borderRadius: BorderRadius.circular(999),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onChangeDescent,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.swap_calls_rounded,
+                          size: 16,
+                          color: AppColors.primaryText,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            'Turun: $descentName',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primaryText,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

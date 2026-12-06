@@ -89,31 +89,42 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     if (on)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Kecepatan simulasi',
-                              style: AppTypography.label,
-                            ),
-                            const SizedBox(height: 8),
-                            ValueListenableBuilder<double>(
-                              valueListenable: simulationSpeedMps,
-                              builder: (context, speed, _) => Wrap(
-                                spacing: 8,
-                                children: [
-                                  for (final preset in simulationSpeedPresets)
-                                    ChoiceChip(
-                                      label: Text('${preset.round()} m/s'),
-                                      selected: speed == preset,
-                                      onSelected: (_) =>
-                                          simulationSpeedMps.value = preset,
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                        child: ValueListenableBuilder<double>(
+                          valueListenable: simulationSpeedMps,
+                          builder: (context, speed, _) {
+                            final clamped = speed.clamp(1.0, 30.0);
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text(
+                                      'Kecepatan simulasi',
+                                      style: AppTypography.label,
                                     ),
-                                ],
-                              ),
-                            ),
-                          ],
+                                    Text(
+                                      '${clamped.round()} m/s',
+                                      style: AppTypography.label.copyWith(
+                                        color: AppColors.primaryText,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Slider(
+                                  value: clamped,
+                                  min: 1,
+                                  max: 30,
+                                  divisions: 29,
+                                  activeColor: AppColors.primary,
+                                  onChanged: (v) => simulationSpeedMps.value = v
+                                      .roundToDouble(),
+                                ),
+                              ],
+                            );
+                          },
                         ),
                       ),
                   ],

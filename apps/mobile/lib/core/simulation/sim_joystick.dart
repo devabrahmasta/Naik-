@@ -246,50 +246,144 @@ class _SimJoystickState extends State<SimJoystick>
 }
 
 /// Pil cepat pengubah kecepatan simulasi di layar Navigasi saat demo/presentasi.
-class SimSpeedPill extends StatelessWidget {
+/// Bisa diperluas (expand) menjadi slider 1..30 m/s dan diciutkan (shrink) lagi.
+class SimSpeedPill extends StatefulWidget {
   const SimSpeedPill({super.key});
+
+  @override
+  State<SimSpeedPill> createState() => _SimSpeedPillState();
+}
+
+class _SimSpeedPillState extends State<SimSpeedPill> {
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<double>(
       valueListenable: simulationSpeedMps,
       builder: (context, current, _) {
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          decoration: BoxDecoration(
-            color: AppColors.surface.withValues(alpha: 0.92),
-            borderRadius: BorderRadius.circular(999),
-            boxShadow: AppShadows.card,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final speed in simulationSpeedPresets)
-                GestureDetector(
-                  onTap: () => simulationSpeedMps.value = speed,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: current == speed
-                          ? AppColors.primary
-                          : Colors.transparent,
+        final clamped = current.clamp(1.0, 30.0);
+        return AnimatedSize(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.bottomLeft,
+          child: _expanded
+              ? Container(
+                  width: 236,
+                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface.withValues(alpha: 0.94),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: AppShadows.float,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.speed_rounded,
+                            size: 16,
+                            color: AppColors.primaryText,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Kecepatan ${clamped.round()} m/s',
+                              style: AppTypography.caption.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.ink,
+                              ),
+                            ),
+                          ),
+                          Semantics(
+                            button: true,
+                            label: 'Ciutkan pengatur kecepatan',
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: () => setState(() => _expanded = false),
+                              child: const Padding(
+                                padding: EdgeInsets.all(6),
+                                child: Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  size: 18,
+                                  color: AppColors.ink2,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      SliderTheme(
+                        data: SliderTheme.of(context).copyWith(
+                          trackHeight: 4,
+                          thumbShape: const RoundSliderThumbShape(
+                            enabledThumbRadius: 8,
+                          ),
+                          overlayShape: const RoundSliderOverlayShape(
+                            overlayRadius: 16,
+                          ),
+                        ),
+                        child: Slider(
+                          value: clamped,
+                          min: 1,
+                          max: 30,
+                          divisions: 29,
+                          activeColor: AppColors.primary,
+                          onChanged: (v) =>
+                              simulationSpeedMps.value = v.roundToDouble(),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : Semantics(
+                  button: true,
+                  label: 'Atur kecepatan simulasi',
+                  child: Material(
+                    color: AppColors.surface.withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(999),
+                    elevation: 0,
+                    child: InkWell(
                       borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      '${speed.round()}m/s',
-                      style: AppTypography.caption.copyWith(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: current == speed ? Colors.white : AppColors.ink2,
+                      onTap: () => setState(() => _expanded = true),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          boxShadow: AppShadows.card,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.speed_rounded,
+                              size: 16,
+                              color: AppColors.primaryText,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              '${clamped.round()} m/s',
+                              style: AppTypography.caption.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.ink,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.tune_rounded,
+                              size: 14,
+                              color: AppColors.ink2,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-            ],
-          ),
         );
       },
     );

@@ -8,6 +8,7 @@ import 'package:geo_core/geo_core.dart';
 import 'package:hikenav_mobile/core/database/route_database.dart';
 import 'package:hikenav_mobile/core/platform/gnss_channel.dart';
 import 'package:hikenav_mobile/core/simulation/sim_joystick.dart';
+import 'package:hikenav_mobile/core/simulation/simulation.dart';
 import 'package:hikenav_mobile/core/theme/app_theme.dart';
 import 'package:hikenav_mobile/features/route/catalog.dart';
 import 'package:hikenav_mobile/features/explore/explore_screen.dart';
@@ -649,4 +650,29 @@ void main() {
       expect(find.text('Turun: PP'), findsNothing);
     },
   );
+
+  testWidgets('SimSpeedPill bisa expand jadi slider dan shrink lagi', (
+    tester,
+  ) async {
+    simulationSpeedMps.value = 2.0;
+    await tester.pumpWidget(
+      app(const Scaffold(body: Center(child: SimSpeedPill()))),
+    );
+
+    expect(find.text('2 m/s'), findsOneWidget);
+    expect(find.byType(Slider), findsNothing);
+
+    await tester.tap(find.text('2 m/s'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Slider), findsOneWidget);
+
+    await tester.drag(find.byType(Slider), const Offset(100, 0));
+    await tester.pumpAndSettle();
+    expect(simulationSpeedMps.value, greaterThan(2.0));
+
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
+    await tester.pumpAndSettle();
+    expect(find.byType(Slider), findsNothing);
+    simulationSpeedMps.value = 2.0;
+  });
 }

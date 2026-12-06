@@ -6,6 +6,7 @@ import '../../core/widgets/hike_widgets.dart';
 import '../map/package_catalog.dart';
 import '../route/catalog.dart';
 import 'home_screen.dart';
+import 'team_trails.dart';
 import 'trail_detail_screen.dart';
 import 'trail_row.dart';
 
@@ -103,11 +104,23 @@ class _ImportCard extends StatelessWidget {
             style: AppTypography.caption,
           ),
           const SizedBox(height: 12),
-          PillButton(
-            label: 'Impor GPX',
-            icon: Icons.file_upload_outlined,
-            style: PillStyle.tonal,
-            onPressed: () => importAndOpen(context),
+          // Wrap: berdampingan bila muat, turun ke baris baru bila layar sempit.
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              PillButton(
+                label: 'Impor GPX',
+                icon: Icons.file_upload_outlined,
+                style: PillStyle.tonal,
+                onPressed: () => importAndOpen(context),
+              ),
+              PillButton(
+                label: 'Cari jalur pendakian',
+                icon: Icons.travel_explore_rounded,
+                onPressed: () => openVerifiedTrails(context),
+              ),
+            ],
           ),
         ],
       ),

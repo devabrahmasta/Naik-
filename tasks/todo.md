@@ -105,7 +105,7 @@ Daftar tugas disusun berurutan sesuai ketergantungan di [plan.md](plan.md) dan [
   - `apps/mobile/lib/features/tracking/tracking_controls_sheet.dart`
   - `apps/mobile/test/offline_map_screen_test.dart`
 
-- [ ] Task: [Lintang] Implementasikan sensor persentase baterai & banner hemat baterai `<= 15%` (`tracking-battery-flow`)
+- [x] Task: [Lintang] Implementasikan sensor persentase baterai & banner hemat baterai `<= 15%` (`tracking-battery-flow`)
   Acceptance:
   - Tersedia pembacaan persentase baterai & status pengisian daya dari Android native (`BatteryManager` lewat `GnssChannelPlugin.kt` & `gnss_channel.dart`, tanpa dependency baru).
   - Saat perekaman aktif dan baterai `<= 15%` (dan tidak sedang diisi ulang), `LowBatteryBanner` tampil secara non-intrusif di atas sheet/peta tanpa menghentikan perekaman, dan bisa ditutup (*dismiss*) sementara atau hilang saat baterai terisi ulang.
@@ -152,7 +152,7 @@ Daftar tugas disusun berurutan sesuai ketergantungan di [plan.md](plan.md) dan [
   - `apps/mobile/lib/features/map/map_screen.dart`
   - `apps/mobile/test/elevation_profile_ui_test.dart` `[baru]`
 
-- [ ] Task: [Lintang] Bangun Layar Ringkasan Pasca-Pendakian (`summary-history-ui`, `US-12`)
+- [x] Task: [Lintang] Bangun Layar Ringkasan Pasca-Pendakian (`summary-history-ui`, `US-12`)
   Acceptance:
   - Ketika pengguna menekan Akhiri pada `TrackingControlsSheet` (`stopRecording()`), aplikasi menampilkan `HikeSummaryScreen` berisi statistik sesi (`TrackingSessionSnapshot`: nama rute, tanggal/waktu, durasi bergerak, jarak total, jumlah titik terekam).
   - Tersedia tombol cepat untuk mengekspor GPX/CSV hasil rekaman serta tombol menuju Riwayat atau kembali ke Beranda.
@@ -164,7 +164,7 @@ Daftar tugas disusun berurutan sesuai ketergantungan di [plan.md](plan.md) dan [
   - `apps/mobile/lib/features/tracking/tracking_controls_sheet.dart`
   - `apps/mobile/test/hike_summary_ui_test.dart` `[baru]`
 
-- [ ] Task: [Lintang] Bangun Layar Daftar Riwayat Pendakian Lokal & tautan Beranda (`summary-history-ui`, `US-12`)
+- [x] Task: [Lintang] Bangun Layar Daftar Riwayat Pendakian Lokal & tautan Beranda (`summary-history-ui`, `US-12`)
   Acceptance:
   - `HikeHistoryScreen` memuat daftar sesi selesai dari `TrackingStorage.loadCompletedSessions()` secara lokal, terurut dari yang terbaru, dan mendukung buka detail statistik / pratinjau jejak atau ekspor ulang sesi.
   - `HikeNavHomePage` menampilkan akses jelas ke Katalog Gunung Lokal, Unduh Paket Peta, Status GNSS, dan Riwayat Pendakian sesuai desain Material 3 & `AppTheme` tanpa emoji.

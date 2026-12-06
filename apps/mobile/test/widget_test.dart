@@ -12,8 +12,8 @@ import 'package:hikenav_mobile/features/explore/explore_screen.dart';
 import 'package:hikenav_mobile/features/explore/mountain_detail_screen.dart';
 import 'package:hikenav_mobile/features/explore/trail_detail_screen.dart';
 import 'package:hikenav_mobile/features/gnss/gnss_service.dart';
-import 'package:hikenav_mobile/features/history/history_screen.dart';
-import 'package:hikenav_mobile/features/history/summary_screen.dart';
+import 'package:hikenav_mobile/features/tracking/history_screen.dart';
+import 'package:hikenav_mobile/features/tracking/summary_screen.dart';
 import 'package:hikenav_mobile/features/navigation/navigation_screen.dart';
 import 'package:hikenav_mobile/features/navigation/prepare_screen.dart';
 import 'package:hikenav_mobile/features/onboarding/location_permission_screen.dart';
@@ -292,6 +292,7 @@ void main() {
 
     expect(find.byType(SummaryScreen), findsOneWidget);
     expect(find.text('Pendakian selesai'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('Riwayat -> Ringkasan', (tester) async {

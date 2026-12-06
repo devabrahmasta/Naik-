@@ -14,7 +14,7 @@ import '../../core/widgets/confirm_sheet.dart';
 import '../route/catalog.dart';
 import '../gnss/gnss_service.dart';
 import '../gnss/widgets/compass_widget.dart';
-import '../history/summary_screen.dart';
+import '../tracking/summary_screen.dart';
 import '../map/map_screen.dart';
 import '../map/offline_package.dart';
 import '../route/fix_log_recorder.dart';

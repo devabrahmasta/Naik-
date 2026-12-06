@@ -2,17 +2,17 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../route/export_screen.dart';
 import '../../core/widgets/hike_widgets.dart';
-import '../tracking/tracking_controls_sheet.dart';
-import '../tracking/tracking_models.dart';
-import '../tracking/tracking_storage.dart';
+import '../route/export_screen.dart';
 import 'summary_screen.dart';
+import 'tracking_controls_sheet.dart';
+import 'tracking_models.dart';
+import 'tracking_storage.dart';
 
 Future<List<TrackingSessionSnapshot>> loadSavedHikes() =>
     FileTrackingStorage().loadCompletedSessions();
 
-/// Layar 11 Riwayat: kartu foto per pendakian, ketuk untuk membuka Ringkasan.
+/// Layar 11 Riwayat (US-12): kartu pendakian lokal, ketuk untuk membuka Ringkasan.
 class HistoryScreen extends StatefulWidget {
   final Future<List<TrackingSessionSnapshot>> Function() load;
 

@@ -89,4 +89,37 @@ void main() {
     }
     expect(emitted.last.speed, closeTo(15.0, 0.01));
   });
+
+  test('ElevationProvider mengisi altitude meski GPX tanpa tag ele', () async {
+    final flatRoute = [
+      const GeoPoint(-7.4500, 110.4300),
+      const GeoPoint(-7.4490, 110.4300),
+    ];
+    final joystick = SimulatedJoystickGnss(
+      flatRoute,
+      interval: const Duration(milliseconds: 5),
+      stepDuration: const Duration(seconds: 1),
+      speedReader: () => 10.0,
+      elevationProvider: _SlopeElevation(originLat: flatRoute.first.lat),
+    );
+    joystick.setDirection(0, 1);
+
+    final emitted = await joystick.fixes.take(4).toList();
+    joystick.dispose();
+
+    expect(emitted.first.altitude, closeTo(1800.0, 0.5));
+    expect(emitted.last.altitude, greaterThan(emitted.first.altitude + 10));
+  });
+}
+
+class _SlopeElevation implements ElevationProvider {
+  final double originLat;
+  const _SlopeElevation({required this.originLat});
+
+  @override
+  double? elevationAt(double latitude, double longitude) {
+    // Naik 0,5 m setiap 1 m bergerak ke utara.
+    final northMeters = (latitude - originLat) * 111000.0;
+    return 1800.0 + northMeters * 0.5;
+  }
 }

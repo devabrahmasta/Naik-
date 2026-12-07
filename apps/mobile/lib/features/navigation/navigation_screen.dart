@@ -15,6 +15,7 @@ import '../../core/widgets/confirm_sheet.dart';
 import '../route/catalog.dart';
 import '../gnss/gnss_service.dart';
 import '../gnss/widgets/compass_widget.dart';
+import '../tracking/session_assets.dart';
 import '../tracking/summary_screen.dart';
 import '../map/map_screen.dart';
 import '../map/offline_package.dart';
@@ -88,6 +89,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
   late final bool _ownsService;
   late final TrackingController _controller;
   late final Future<String?> _mapPath;
+  Future<void>? _simSrtmReady;
   // Tinggi isi sheet; sheet tidak boleh ditarik lebih tinggi dari isinya.
   final GlobalKey _sheetContentKey = GlobalKey();
   double _maxSheet = 0.85;
@@ -132,6 +134,11 @@ class _NavigationScreenState extends State<NavigationScreen> {
     if (_simulating && _route.length >= 2) {
       final elePoints = [..._route, ...?_hikePlan?.descentPoints];
       _joystick = SimulatedJoystickGnss(elePoints);
+      _simSrtmReady = findOfflineAssetsForPoints(_route).then((assets) {
+        if (assets.srtm != null) {
+          _joystick?.setElevationProvider(assets.srtm);
+        }
+      });
     }
     _service =
         widget.gnssService ??
@@ -163,6 +170,8 @@ class _NavigationScreenState extends State<NavigationScreen> {
   /// "Mulai pendakian" di layar 06 langsung memulai rekaman, kecuali ada
   /// rekaman lama yang bisa dilanjutkan (sheet menawarkan pilihannya).
   Future<void> _startRecording() async {
+    if (_simSrtmReady != null) await _simSrtmReady;
+    if (!mounted) return;
     final old = await _controller.checkRecoverableSession();
     if (!mounted) return;
     if (old == null) {
@@ -277,7 +286,9 @@ class _NavigationScreenState extends State<NavigationScreen> {
                 children: [
                   Positioned.fill(
                     child: FutureBuilder<String?>(
-                      future: _mapPath,
+                      future: _simSrtmReady == null
+                          ? _mapPath
+                          : _simSrtmReady!.then((_) => _mapPath),
                       builder: (context, snap) {
                         if (snap.connectionState != ConnectionState.done) {
                           return const _MapLoading();

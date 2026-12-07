@@ -34,6 +34,7 @@ class SimulatedJoystickGnss {
 
   late final LocalPlane _plane;
   late final List<LocalPoint> _projectedRoute;
+  ElevationProvider? _elevationProvider;
 
   late GeoPoint position;
   double dx = 0.0;
@@ -49,15 +50,34 @@ class SimulatedJoystickGnss {
     this.interval = const Duration(seconds: 1),
     Duration? stepDuration,
     double Function()? speedReader,
+    ElevationProvider? elevationProvider,
   }) : _stepSeconds = (stepDuration ?? interval).inMilliseconds / 1000.0,
        _speedReader = speedReader ?? (() => simulationSpeedMps.value) {
-    position = route.isEmpty ? const GeoPoint(0, 0, 0) : route.first;
-    _plane = LocalPlane(originLat: position.lat, originLon: position.lon);
+    _elevationProvider = elevationProvider;
+    final start = route.isEmpty ? const GeoPoint(0, 0, 0) : route.first;
+    _plane = LocalPlane(originLat: start.lat, originLon: start.lon);
     _projectedRoute = [for (final p in route) _plane.project(p.lat, p.lon)];
+    position = GeoPoint(
+      start.lat,
+      start.lon,
+      _elevationAt(start.lat, start.lon, _plane.project(start.lat, start.lon)),
+    );
     _controller = StreamController<GnssFix>.broadcast(
       onListen: _startTimer,
       onCancel: _stopTimer,
     );
+  }
+
+  /// Memasang sumber elevasi (mis. SRTM `.hgt` offline) agar ketinggian
+  /// mengikuti kontur jalur meski berkas GPX tidak memiliki tag `<ele>`.
+  void setElevationProvider(ElevationProvider? provider) {
+    _elevationProvider = provider;
+    final ele = _elevationAt(
+      position.lat,
+      position.lon,
+      _plane.project(position.lat, position.lon),
+    );
+    position = GeoPoint(position.lat, position.lon, ele);
   }
 
   /// Mengatur arah gerak joystick dalam rentang -1..1 (y positif = utara).
@@ -90,11 +110,17 @@ class SimulatedJoystickGnss {
       final cur = _plane.project(position.lat, position.lon);
       final next = LocalPoint(cur.x + dx * step, cur.y + dy * step);
       final (lat, lon) = _plane.unproject(next);
-      position = GeoPoint(lat, lon, _nearestElevation(next));
+      position = GeoPoint(lat, lon, _elevationAt(lat, lon, next));
       final deg = math.atan2(dx, dy) * 180.0 / math.pi;
       _lastBearing = (deg + 360.0) % 360.0;
     }
     _emitFix(speed: mag * currentSpeed, bearing: _lastBearing);
+  }
+
+  double _elevationAt(double lat, double lon, LocalPoint point) {
+    final provided = _elevationProvider?.elevationAt(lat, lon);
+    if (provided != null && provided.isFinite) return provided;
+    return _nearestElevation(point);
   }
 
   double _nearestElevation(LocalPoint point) {
